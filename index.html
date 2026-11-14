@@ -15,8 +15,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="github-dark.min.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/glass.css">
 </head>
 <body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b><b></b></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><filter id="lg-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.016" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="2.2" result="s"/><feDisplacementMap in="SourceGraphic" in2="s" scale="22" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
 
 <section id="splash" class="screen"><img class="logo" src="logo.svg" alt="Bart"></section>
 
@@ -106,6 +109,7 @@
 <script src="purify.min.js"></script>
 <script src="highlight.min.js"></script>
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/glass.js"></script>
 <script>
 /* Логотип: сразу показываем встроенный logo.svg, затем подменяем вашим логотипом с imgbb, если он доступен (≤4 с). Без VPN в закрытых сетях остаётся встроенный. */
 (function(){var U='https://i.ibb.co/1pCX2Nr/image-Photoroom.png',im=new Image(),t=setTimeout(function(){im.onload=im.onerror=null},4000);
