@@ -2,7 +2,8 @@
 export const CFG={
   groq:"Z3NrX1lHWkZSeVFOZ1BXbmNHWmlJR1pkV0dkeWIzRllEaU1Cdm9XSkxaeXNvODN5eWk4QzN4Nmg=",
   ms:"bXMtZWZhODU4YzMtODBlYS00MmFiLWEyMDEtOTU5ZTdkYzM2MDQw",
-  imgbb:"MWYxZmUyYjc5MDNjNmJiMzFkODE4MGRiZDg3NTMzOGQ="
+  imgbb:"MWYxZmUyYjc5MDNjNmJiMzFkODE4MGRiZDg3NTMzOGQ=",
+  kimi:"c2stNjZSUlhUY2tLdVB3MGxmVDJ1NEt6N3BJNjhzQkZvUUN5emFORzZoa3BjdUNVb2RB"
 };
 
 // Адрес вашего Cloudflare Worker (см. proxy/worker.js). Пусто — запросы к ModelScope идут напрямую из браузера.
@@ -16,3 +17,10 @@ export const PROXY2=[];
 
 // true — если вы положили свои PNG-иконки в assets/icons/ (имена как в README). Иначе используются встроенные.
 export const ICONS=false;
+
+// Готовые игры (js/games.js): 'safety' — Барт пишет любой код сам, а готовая игра подставляется только если за все попытки код остался с ошибкой;
+// 'instant' — «сделай змейку» сразу выдаёт готовую игру без модели; 'off' — готовые игры не используются никогда.
+export const GAMELIB='safety';
+
+// Дополнительные провайдеры подключаются сами, как только есть ключ — секретом воркера (DEEPSEEK_KEY, MISTRAL_KEY, ZAI_KEY, QWEN_KEY, CEREBRAS_KEY, NVIDIA_KEY, GEMINI_KEY, KIMI_KEY)
+// или в CFG выше (в base64): deepseek, mistral, zai, qwen, cerebras, nvidia, gemini, kimi.

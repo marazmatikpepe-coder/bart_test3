@@ -83,17 +83,31 @@ export default {
       return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'image/png' } });
     }
 
+    // /stt — голос в текст (Whisper на Workers AI): тело — WAV 16 кГц, ответ {text}. Нужен, когда Groq недоступен в регионе пользователя.
+    if (u.pathname === '/stt' && req.method === 'POST') {
+      if (!env.AI) return json({ error: 'Workers AI не подключён к воркеру' }, 501);
+      const buf = new Uint8Array(await req.arrayBuffer());
+      if (buf.length < 1000 || buf.length > 6e6) return json({ error: 'неверный размер аудио' }, 413);
+      const lang = (u.searchParams.get('lang') || 'ru').slice(0, 5);
+      let b64 = ''; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); b64 = btoa(b64);
+      try { const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, language: lang }); return json({ text: String(r.text || '').trim() }); }
+      catch (e1) { try { const r = await env.AI.run('@cf/openai/whisper', { audio: [...buf] }); return json({ text: String(r.text || '').trim() }); } catch (e2) { return json({ error: String((e2 && e2.message) || e2) }, 502); } }
+    }
+
     // /x/deepseek|mistral|zai|qwen/… — провайдеры, которые не закрыты по региону (работают без VPN из РФ).
-    // Ключи — секретами воркера: DEEPSEEK_KEY, MISTRAL_KEY, ZAI_KEY, QWEN_KEY (или их присылает сайт в Authorization).
-    const xm = u.pathname.match(/^\/x\/(deepseek|mistral|zai|qwen)(\/.*)?$/);
+    // Ключи — секретами воркера: DEEPSEEK_KEY, MISTRAL_KEY, ZAI_KEY, QWEN_KEY, CEREBRAS_KEY, NVIDIA_KEY, GEMINI_KEY, KIMI_KEY (или их присылает сайт в Authorization).
+    const xm = u.pathname.match(/^\/x\/(deepseek|mistral|zai|qwen|cerebras|nvidia|gemini|kimi)(\/.*)?$/);
     if (xm) {
-      const xb = { deepseek: 'https://api.deepseek.com/v1', mistral: 'https://api.mistral.ai/v1', zai: 'https://api.z.ai/api/paas/v4', qwen: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1' }[xm[1]];
-      const xs = { deepseek: env.DEEPSEEK_KEY, mistral: env.MISTRAL_KEY, zai: env.ZAI_KEY, qwen: env.QWEN_KEY }[xm[1]];
+      const xb = { deepseek: 'https://api.deepseek.com/v1', mistral: 'https://api.mistral.ai/v1', zai: 'https://api.z.ai/api/paas/v4', qwen: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', cerebras: 'https://api.cerebras.ai/v1', nvidia: 'https://integrate.api.nvidia.com/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', kimi: 'https://api.moonshot.ai/v1' }[xm[1]];
+      const xs = { deepseek: env.DEEPSEEK_KEY, mistral: env.MISTRAL_KEY, zai: env.ZAI_KEY, qwen: env.QWEN_KEY, cerebras: env.CEREBRAS_KEY, nvidia: env.NVIDIA_KEY, gemini: env.GEMINI_KEY, kimi: env.KIMI_KEY }[xm[1]];
       if (!xs && !req.headers.get('Authorization')) return json({ error: 'ключ ' + xm[1] + ' не задан' }, 401);
       const xh = new Headers(req.headers);
       ['host', 'origin', 'referer', 'cf-connecting-ip', 'x-forwarded-for'].forEach(k => xh.delete(k));
       if (xs) xh.set('Authorization', 'Bearer ' + xs);
-      const xr = await fetch(xb + (xm[2] || '/') + u.search, { method: req.method, headers: xh, body: req.method === 'GET' ? undefined : req.body });
+      const xbody = req.method === 'GET' ? undefined : (xm[1] === 'kimi' ? await req.arrayBuffer() : req.body);
+      let xr = await fetch(xb + (xm[2] || '/') + u.search, { method: req.method, headers: xh, body: xbody });
+      // ключ Kimi с platform.moonshot.cn не подходит к .ai — пробуем китайский адрес
+      if (xm[1] === 'kimi' && xr.status === 401) xr = await fetch('https://api.moonshot.cn/v1' + (xm[2] || '/') + u.search, { method: req.method, headers: xh, body: xbody });
       const xrh = new Headers(xr.headers);
       Object.entries(CORS).forEach(([k, v]) => xrh.set(k, v));
       return new Response(xr.body, { status: xr.status, headers: xrh });
