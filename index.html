@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5">
 <script>try{var t=localStorage.bart_theme;if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>(function(){try{var d=document.documentElement,L=localStorage,m=function(q){return matchMedia(q).matches};
+d.dataset.anim=L.bart_anim||(m('(prefers-reduced-motion:reduce)')?'soft':'full');
+var weak=m('(pointer:coarse)')||innerWidth<=820||(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4),lm=L.bart_lite||'auto';
+d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
 <title>Bart — ИИ-ассистент</title>
 <link rel="icon" href="logo.svg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,6 +20,7 @@
 <link rel="stylesheet" href="github-dark.min.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/glass.css">
+<link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
 <div id="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b><b></b></div>
@@ -69,17 +74,20 @@
   <aside id="side">
     <div class="brand"><img src="logo.svg" alt="">Bart</div>
     <div class="newrow"><button class="btn" id="new"><span data-ic="plus"></span> Новый чат</button><button class="icb" id="newg" title="Призрачный чат (не сохраняется)" data-ic="ghost"></button></div>
+    <div class="tools"><button type="button" data-sheet="projects"><span data-ic="folder"></span><i>Проекты</i></button><button type="button" data-sheet="library"><span data-ic="files"></span><i>Файлы</i></button><button type="button" data-sheet="settings"><span data-ic="gear"></span><i>Ещё</i></button></div>
     <div class="srch"><span data-ic="search"></span><input id="q" placeholder="Поиск по чатам"></div>
+    <div id="pfilter" class="pfilter" hidden></div>
     <div id="list"></div>
     <button class="btn alt" id="inst" hidden><span data-ic="download"></span> Установить приложение</button>
     <div class="foot"><div><div id="who"></div><small id="dev"></small></div><button class="icb" id="diag" title="Проверка моделей и прокси" hidden>🔧</button><button class="icb" id="theme" title="Тема" data-ic="theme"></button><button class="icb" id="out" title="Выйти" data-ic="logout"></button></div>
   </aside>
   <main>
-    <header><button class="icb" id="menu" data-ic="menu"></button><span id="ttl">Новый чат</span><button class="icb" id="gtoggle" title="Призрачный чат: не сохраняется" data-ic="ghost"></button><button class="icb" id="share" title="Поделиться чатом" data-ic="share" hidden></button></header>
+    <header><button class="icb" id="menu" data-ic="menu"></button><div class="vwrap"><button type="button" id="ver" class="vbtn" aria-haspopup="listbox" aria-expanded="false" title="Версия Bart"><span class="vic"><i class="ic" data-i="brain"></i></span><span class="vn">Bart 1.4 <b>DeepThink</b></span><span class="chev"><i class="ic" data-i="chev"></i></span></button><div id="vmenu" class="vmenu" role="listbox" hidden></div></div><span id="ttl">Новый чат</span><button class="icb" id="gtoggle" title="Призрачный чат: не сохраняется" data-ic="ghost"></button><button class="icb" id="share" title="Поделиться чатом" data-ic="share" hidden></button></header>
     <div id="hero">
       <img src="logo.svg" alt="">
       <h2>Чем помочь?</h2>
       <p class="gnote">Этот чат не сохраняется: он пропадёт при перезагрузке страницы</p>
+      <button type="button" id="pbadge" class="pbadge" hidden></button>
       <div class="sug"><button>Нарисуй уютный домик в лесу</button><button>Напиши код сайта-визитки</button><button>Разбери мой файл</button><button>Опиши, что на фото</button></div>
     </div>
     <div id="msgs"></div>
@@ -89,6 +97,8 @@
         <button class="icb" id="clip" data-ic="attachFile" title="Файл"></button>
         <button class="icb" id="cam" data-ic="camera" title="Фото"></button>
         <button class="icb" id="mic" data-ic="mic" title="Голосовой ввод"></button>
+        <button class="icb tgl" id="think" type="button" data-ic="bulb" title="Режим размышления: Bart сначала продумывает ответ" aria-pressed="false"></button>
+        <button class="icb tgl" id="web" type="button" data-ic="globe" title="Интернет: искать в сети для ответа" aria-pressed="false"></button>
         <textarea id="inp" rows="1" placeholder="Напишите Bart…"></textarea>
         <button class="send" id="go" data-ic="send"></button>
       </div>
@@ -103,6 +113,7 @@
 <div id="drop" hidden><div>Отпустите файлы, чтобы прикрепить</div></div>
 <div id="lb" hidden><button class="icb" id="lbx" data-ic="close" aria-label="Закрыть"></button><button class="lbn" id="lbp" aria-label="Назад">‹</button><img id="lbi" alt=""><button class="lbn" id="lbn" aria-label="Вперёд">›</button><span id="lbc"></span></div>
 <div id="toast" hidden></div>
+<div id="sheet" hidden><div class="sh-bg"></div><div class="sh-card" role="dialog" aria-modal="true"><div class="sh-grab"></div><div class="sh-h"><button type="button" class="icb" id="sh-back" hidden aria-label="Назад">‹</button><h3 id="sh-t"></h3><button type="button" class="icb" id="sh-x" data-ic="close" aria-label="Закрыть"></button></div><div class="sh-b" id="sh-body"></div></div></div>
 <div id="modal" hidden><button class="icb" id="mx" data-ic="close"></button><iframe sandbox="allow-scripts allow-modals allow-pointer-lock allow-forms"></iframe></div>
 
 <script src="marked.min.js"></script>

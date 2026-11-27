@@ -309,7 +309,4 @@ html.vt-chat::view-transition-new(msgs){animation:vtIn .5s var(--ease) both}
   :root[data-theme=dark]{--glass-bg:rgba(30,40,62,.96);--glass-bg-s:rgba(36,48,74,.98)}
   *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
-@media(prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-  #bg i{animation:none}
-}
+/* reduced-motion теперь обрабатывается в motion.css через html[data-anim] — «мягкий» режим сохраняет плавные переходы */

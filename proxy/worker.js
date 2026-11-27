@@ -1,4 +1,5 @@
 // Cloudflare Worker: прокси для Groq / OpenRouter / imgbb / ModelScope + картинки через Workers AI (бесплатно, без ключей).
+// Bart 1.4: добавлены /web/search и /web/fetch (интернет-агент), /geo (геолокация → адрес) и /gh/ (прокси GitHub API). Обновите код воркера и нажмите Deploy.
 // Деплой: dash.cloudflare.com → Workers & Pages → ваш воркер → Edit code → вставить этот код → Deploy.
 // Без VPN: Settings → General → Placement → Smart (или placement.region в proxy/wrangler.toml) — чтобы воркер не исполнялся на узле в РФ, откуда Groq/OpenRouter отвечают 403.
 // Для запасной генерации картинок (Flux): Settings → Bindings → Add → Workers AI → имя переменной: AI.
@@ -10,7 +11,7 @@ export default {
     // Важно: Access-Control-Allow-Headers: "*" НЕ покрывает Authorization, поэтому перечисляем явно
     const CORS = {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,OPTIONS',
       'Access-Control-Allow-Headers': req.headers.get('Access-Control-Request-Headers') || ALLOW,
       'Access-Control-Max-Age': '86400',
       'Vary': 'Access-Control-Request-Headers'
@@ -73,6 +74,88 @@ export default {
         let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
         return json({ image: btoa(bin), type: 'png' });
       } catch (e) { return json({ error: String(e && e.message || e) }, 500); }
+    }
+
+
+    // ───────── Bart 1.4: инструменты агента (поиск в интернете, чтение страниц, геокодер, GitHub) ─────────
+    const UA = 'Mozilla/5.0 (compatible; BartAgent/1.4; +https://github.com)';
+    const privateHost = h => /^(localhost|.*\.local|.*\.internal|.*\.localhost)$/i.test(h) || /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || /^\[?(::1?|fc|fd|fe80)/i.test(h) || /^\d+$/.test(h);
+    const unent = s => String(s || '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+    const plain = s => unent(String(s || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+    // /web/search?q=…&n=6 — поиск (DuckDuckGo HTML, запасной — Википедия). Без ключей.
+    if (u.pathname === '/web/search') {
+      const q = (u.searchParams.get('q') || '').trim().slice(0, 300), n = Math.min(Math.max(+u.searchParams.get('n') || 6, 1), 10);
+      if (!q) return json({ results: [] });
+      const out = [];
+      try {
+        const r = await fetch('https://html.duckduckgo.com/html/?kl=wt-wt&q=' + encodeURIComponent(q), { headers: { 'User-Agent': UA, 'Accept-Language': 'ru,en;q=0.8' } });
+        const h = await r.text();
+        const tags = [...h.matchAll(/<a\s[^>]*class="[^"]*result__a[^"]*"[^>]*>/g)];
+        for (let i = 0; i < tags.length && out.length < n; i++) {
+          const m = tags[i], hrefM = m[0].match(/href="([^"]+)"/); if (!hrefM) continue;
+          let href = unent(hrefM[1]); if (href.startsWith('//')) href = 'https:' + href;
+          try { const x = new URL(href); if (x.searchParams.get('uddg')) href = x.searchParams.get('uddg'); } catch {}
+          if (!/^https?:\/\//.test(href) || /duckduckgo\.com\/y\.js/.test(href)) continue;
+          const from = m.index + m[0].length, end = h.indexOf('</a>', from);
+          const title = plain(h.slice(from, end));
+          const nextA = i + 1 < tags.length ? tags[i + 1].index : h.length;
+          const sn = h.slice(end, nextA).match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|td)>/);
+          out.push({ title, url: href, snippet: sn ? plain(sn[1]).slice(0, 300) : '' });
+        }
+      } catch (e) { /* пойдём в запасной источник */ }
+      if (!out.length) {
+        for (const lang of ['ru', 'en']) {
+          try {
+            const r = await fetch('https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=' + Math.min(n, 5) + '&srsearch=' + encodeURIComponent(q), { headers: { 'User-Agent': UA } });
+            const j = await r.json();
+            (j.query && j.query.search || []).forEach(x => out.push({ title: x.title, url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), snippet: plain(x.snippet) }));
+            if (out.length) break;
+          } catch (e) {}
+        }
+      }
+      return json({ results: out.slice(0, n) });
+    }
+
+    // /web/fetch?u=<url> — текст страницы без разметки (до ~14 000 символов). Локальные адреса запрещены.
+    if (u.pathname === '/web/fetch') {
+      let t; try { t = new URL(u.searchParams.get('u') || ''); } catch { return json({ error: 'bad url' }, 400); }
+      if (!/^https?:$/.test(t.protocol) || privateHost(t.hostname)) return json({ error: 'forbidden' }, 403);
+      try {
+        const r = await fetch(t, { headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.9,application/json;q=0.8,*/*;q=0.3', 'Accept-Language': 'ru,en;q=0.8' }, redirect: 'follow' });
+        let fin; try { fin = new URL(r.url); } catch { fin = t; }
+        if (privateHost(fin.hostname)) return json({ error: 'forbidden' }, 403);
+        const ct = r.headers.get('Content-Type') || '';
+        if (!/text|json|xml/i.test(ct)) return json({ error: 'тип ' + ct.slice(0, 40) + ' не поддерживается' }, 415);
+        let h = (await r.text()).slice(0, 1500000);
+        const title = plain((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').slice(0, 200);
+        h = h.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|iframe|template|nav|footer|form)\b[\s\S]*?<\/\1>/gi, ' ')
+             .replace(/<\/(p|div|li|tr|h[1-6]|section|article|blockquote|pre)>|<br\s*\/?>/gi, '\n');
+        const text = unent(h.replace(/<[^>]+>/g, ' ')).replace(/[ \t\f\v]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 14000);
+        return json({ url: r.url, title, text });
+      } catch (e) { return json({ error: String(e && e.message || e) }, 502); }
+    }
+
+    // /geo?lat=…&lon=… — координаты → адрес (OpenStreetMap Nominatim)
+    if (u.pathname === '/geo') {
+      const lat = +u.searchParams.get('lat'), lon = +u.searchParams.get('lon');
+      if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json({ error: 'bad coords' }, 400);
+      try {
+        const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=ru&lat=' + lat + '&lon=' + lon, { headers: { 'User-Agent': UA } });
+        const j = await r.json(), a = j.address || {};
+        return json({ display: j.display_name || '', city: a.city || a.town || a.village || a.municipality || a.state || '', road: a.road || '', country: a.country || '' });
+      } catch (e) { return json({ error: String(e && e.message || e) }, 502); }
+    }
+
+    // /gh/… — прокси к api.github.com (токен пользователя приходит в Authorization). Нужен, если GitHub API недоступен из сети пользователя.
+    if (u.pathname.startsWith('/gh/')) {
+      const h = new Headers();
+      ['authorization', 'accept', 'content-type', 'x-github-api-version'].forEach(k => { const v = req.headers.get(k); if (v) h.set(k, v); });
+      h.set('User-Agent', UA);
+      const r = await fetch('https://api.github.com' + u.pathname.slice(3) + u.search, { method: req.method, headers: h, body: (req.method === 'GET' || req.method === 'HEAD') ? undefined : req.body });
+      const rh = new Headers(r.headers);
+      Object.entries(CORS).forEach(([k, v]) => rh.set(k, v));
+      return new Response(r.body, { status: r.status, headers: rh });
     }
 
     // /fetch?u=<url> — скачать готовую картинку (только домены ModelScope / Alibaba OSS / imgbb / pollinations)
