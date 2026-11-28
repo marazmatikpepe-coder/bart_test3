@@ -3,8 +3,11 @@ export const CFG={
   groq:"Z3NrX1lHWkZSeVFOZ1BXbmNHWmlJR1pkV0dkeWIzRllEaU1Cdm9XSkxaeXNvODN5eWk4QzN4Nmg=",
   ms:"bXMtZWZhODU4YzMtODBlYS00MmFiLWEyMDEtOTU5ZTdkYzM2MDQw",
   imgbb:"MWYxZmUyYjc5MDNjNmJiMzFkODE4MGRiZDg3NTMzOGQ=",
-  kimi:"c2stNjZSUlhUY2tLdVB3MGxmVDJ1NEt6N3BJNjhzQkZvUUN5emFORzZoa3BjdUNVb2RB"
+  kimi:"c2stNjZSUlhUY2tLdVB3MGxmVDJ1NEt6N3BJNjhzQkZvUUN5emFORzZoa3BjdUNVb2RB",
+  kie:"YTJiNjMwZjU5YWU4OTlmMDg5MzU4ZjJlZWYyMGYzMTE="
 };
+
+// kie — ключ Kie.ai (видео/картинки/звук/умные ответы; тратит кредиты!). Надёжнее хранить секретом воркера KIE_KEY и удалить строку kie отсюда: репозиторий публичный.
 
 // Адрес вашего Cloudflare Worker (см. proxy/worker.js). Пусто — запросы к ModelScope идут напрямую из браузера.
 export const PROXY='https://still-glade-b48b.rimekekea3.workers.dev';

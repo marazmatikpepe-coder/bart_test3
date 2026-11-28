@@ -213,3 +213,28 @@ html[data-lite="1"] .sh-card{-webkit-backdrop-filter:none;backdrop-filter:none;b
 .gr:hover{transform:translateY(-1px);background:var(--pn)}.gr b{font-size:14px;overflow-wrap:anywhere}.gr em{font-style:normal;font-size:11px;color:var(--a3)}.gr small{color:var(--m);font-size:12.5px}
 .gfi{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;color:var(--t);font-size:13px;cursor:pointer}
 .gfi:hover{background:var(--pn2)}.gfi input{width:18px;height:18px;padding:0;flex:none;accent-color:var(--a)}.gfi span{flex:1;min-width:0;overflow-wrap:anywhere}.gfi small{color:var(--m);flex:none}
+
+/* ---------- Видеостудия ---------- */
+.tools{grid-template-columns:repeat(4,1fr)}
+.tools button{padding:9px 2px 8px;font-size:11.5px}
+.sh-card .btn.ld{position:relative;color:transparent!important;pointer-events:none}
+.sh-card .btn.ld::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-color:var(--on) transparent var(--on) transparent;animation:stspin .8s linear infinite}
+.sh-card .btn.alt.ld::after{border-color:var(--a) transparent var(--a) transparent}
+@keyframes stspin{to{transform:rotate(360deg)}}
+.tabs{width:100%}.tabs button{flex:1}
+.rowb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.warn{margin:0;padding:11px 14px;border-radius:16px;background:color-mix(in srgb,#f5a623 20%,transparent);border:1px solid color-mix(in srgb,#f5a623 50%,transparent);font-size:13.5px;line-height:1.45}
+.jobs{display:grid;gap:12px}
+.jb{display:grid;gap:10px;padding:12px;border-radius:22px;border:1px solid var(--glass-brd);background:var(--pn2)}
+.jb .jh{display:flex;align-items:center;gap:8px;min-width:0}.jb .jh b{flex:none;font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--a) 20%,transparent)}
+.jb .jh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.jb .jh em{flex:none;font-style:normal;font-size:12px;color:var(--m)}
+.jb.success .jh em{color:var(--a)}.jb.fail .jh em{color:#e5484d}
+.jb .bar{height:6px;border-radius:3px;background:var(--glass-brd);overflow:hidden}.jb .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--a),var(--a2));transition:width .8s ease;animation:stbar 1.6s ease-in-out infinite alternate}
+@keyframes stbar{from{opacity:.65}to{opacity:1}}
+.jb small{color:var(--m);font-size:12px}.jb .err{margin:0;color:#e5484d;font-size:13px;overflow-wrap:anywhere}
+.jm{display:grid;gap:8px}.jm video,.jm img{width:100%;max-height:360px;border-radius:16px;background:#000;object-fit:contain;display:block}.jm img{cursor:zoom-in;background:transparent}.jm audio{width:100%}
+.jb .ja{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.jb .ja .icb:last-child{margin-left:auto}
+.libpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin-top:6px}
+.libpick button{border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;aspect-ratio:1;cursor:pointer;background:var(--pn2)}.libpick button:hover{border-color:var(--a)}.libpick img{width:100%;height:100%;object-fit:cover;display:block}
+.sh-b input[type=password]{width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--glass-brd);background:var(--pn2);color:var(--t);font-size:16px;outline:none}
+.fld select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--m) 50%),linear-gradient(135deg,var(--m) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}

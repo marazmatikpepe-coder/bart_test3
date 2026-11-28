@@ -196,16 +196,16 @@ export default {
       return new Response(xr.body, { status: xr.status, headers: xrh });
     }
 
-    // /groq/…, /or/… (OpenRouter), /imgbb/… — прокси к API, закрытым в ряде стран.
+    // /groq/…, /or/… (OpenRouter), /imgbb/…, /kie/… (Kie.ai: видео, картинки, звук, чат; секрет KIE_KEY) — прокси к API, закрытым в ряде стран.
     // Запрос уходит с серверов Cloudflare, поэтому VPN пользователю не нужен.
     // Ключи можно хранить здесь (Settings → Variables → Secrets: GROQ_KEY, OR_KEY, IMGBB_KEY, MS_KEY) —
     // тогда в js/config.js их держать не нужно.
-    const pm = u.pathname.match(/^\/(groq|or|imgbb)(\/.*)?$/);
+    const pm = u.pathname.match(/^\/(groq|or|imgbb|kie)(\/.*)?$/);
     if (pm) {
-      const base = { groq: 'https://api.groq.com', or: 'https://openrouter.ai', imgbb: 'https://api.imgbb.com' }[pm[1]];
+      const base = { groq: 'https://api.groq.com', or: 'https://openrouter.ai', imgbb: 'https://api.imgbb.com', kie: 'https://api.kie.ai' }[pm[1]];
       const h = new Headers(req.headers);
       ['host', 'origin', 'referer', 'cf-connecting-ip', 'x-forwarded-for'].forEach(k => h.delete(k));
-      const secret = { groq: env.GROQ_KEY, or: env.OR_KEY }[pm[1]];
+      const secret = { groq: env.GROQ_KEY, or: env.OR_KEY, kie: env.KIE_KEY }[pm[1]];
       if (secret) h.set('Authorization', 'Bearer ' + secret);
       let search = u.search;
       if (pm[1] === 'imgbb' && env.IMGBB_KEY && !u.searchParams.get('key')) search = '?key=' + env.IMGBB_KEY;

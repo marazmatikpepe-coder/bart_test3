@@ -23,8 +23,8 @@ const THREED_RE=/3d|3д|трёхмер|трехмер|three\.?js|webgl|объ[е
 const SYS_3D=`
 
 3D И ТРЁХМЕРНЫЕ МОДЕЛИ: делай интерактивную 3D-сцену в одном файле index.html на three.js r128. Подключай ровно так: <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script> (при запуске в Bart подставляется локальная копия). Обязательно: Scene, PerspectiveCamera, WebGLRenderer({antialias:true}) с setPixelRatio(Math.min(devicePixelRatio,2)), свет (Hemisphere/Ambient + Directional), цикл requestAnimationFrame, обработчик resize. OrbitControls НЕДОСТУПЕН: сделай своё вращение (pointer events: перетаскивание — вращение, колесо и щипок — масштаб) и мягкий автоповорот. Модель собирай из примитивов (Box, Sphere, Cylinder, Cone, Torus, Lathe, Extrude, Shape) в THREE.Group с понятными именами частей; материалы MeshStandardMaterial (цвет, roughness, metalness); текстуры — только процедурные (canvas), внешних файлов нет. Добавь пол или фон, тени, короткую подсказку по управлению. Если просят модель для печати/Blender — добавь кнопку «Скачать .obj» со своим экспортом вершин и граней. Не используй CapsuleGeometry (нет в r128), import и ES-модули.`;
-const SPD={ce:0,groq:1,gm:2,zai:3,mi:4,ds:5,qw:5,km:6,nv:6,cf:7,or:8,ms:9};
-function orderBy(res,kind){const V=VERS[VER];if(kind=='vision'||V.order=='smart')return res;const rank=x=>SPD[x[0]]??9;
+const SPD={ce:0,groq:1,gm:2,zai:3,ki:3,mi:4,ds:5,qw:5,km:6,nv:6,cf:7,or:8,ms:9};
+function orderBy(res,kind){const V=VERS[VER];if(kind=='vision'||V.order=='smart')return res;const rank=x=>x[0]=='ki'&&kind=='code'?-1:(SPD[x[0]]??9); // для кода Kie.ai (сильные модели Gemini) идут первыми
  if(V.order=='speed')return res.map((x,i)=>[x,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
  const first=[],sp=new Set();[...res].sort((a,b)=>rank(a)-rank(b)).forEach(x=>{if(!sp.has(x[0])){sp.add(x[0]);first.push(x)}});
  return [...first,...res.filter(x=>!first.includes(x))]}
@@ -32,7 +32,7 @@ function orderBy(res,kind){const V=VERS[VER];if(kind=='vision'||V.order=='smart'
 async function askLLM(sys,user,o={}){let out='';await tryChain((await chain('text')).slice(0,3),()=>[{role:'system',content:sys},{role:'user',content:user}],d=>out+=d,o.sig||new AbortController().signal,()=>{},()=>{out=''},{temp:.1,eff:'low',out:o.out||700,ft:20000});return clean(out).trim()}
 const sv=(d,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const SV={menu:sv('M4 6h16M4 12h16M4 18h16'),plus:sv('M12 5v14M5 12h14'),send:sv('M12 19V5M5 12l7-7 7 7'),attachFile:sv('M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8'),close:sv('M6 6l12 12M18 6L6 18'),camera:sv('M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'),delete:sv('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'),search:sv('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5'),copyIcon:sv('M9 9h11v11H9zM5 15V4h11'),download:sv('M12 4v11M7 11l5 5 5-5M5 20h14'),stop:sv('M7 7h10v10H7z',1),logout:sv('M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10'),mic:sv('M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'),theme:sv('M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z'),eye:sv('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),ghost:sv('M12 3a7 7 0 0 0-7 7v10l2.5-2 2 2 2.5-2 2.5 2 2-2 2.5 2V10a7 7 0 0 0-7-7zM9.5 10.5h.01M14.5 10.5h.01'),share:sv('M12 15V4m0 0L8 8m4-4 4 4M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6'),edit:sv('M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4'),eyeOff:sv('M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2')};
-Object.assign(SV,{bulb:sv('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'),globe:sv('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z'),folder:sv('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),files:sv('M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'),gear:sv('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'),branch:sv('M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 6-12 3-12 6'),pin:sv('M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'),chev:sv('M6 9l6 6 6-6'),check:sv('M5 12.5l4.5 4.5L19 7'),bolt:sv('M13 2L4 14h7l-1 8 9-12h-7z'),brain:sv('M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3.5 3.5 0 0 0 2 5 3 3 0 0 0 5 1V4a3 3 0 0 0-2 0zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3.5 3.5 0 0 1-2 5 3 3 0 0 1-5 1V4a3 3 0 0 1 2 0z'),star:sv('M12 3l2.4 5.6 6 .5-4.6 4 1.4 5.9L12 15.9 6.8 19l1.4-5.9-4.6-4 6-.5z'),plug:sv('M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4'),box3d:sv('M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5')});
+Object.assign(SV,{bulb:sv('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'),globe:sv('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z'),folder:sv('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),files:sv('M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'),gear:sv('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'),branch:sv('M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 6-12 3-12 6'),pin:sv('M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'),chev:sv('M6 9l6 6 6-6'),check:sv('M5 12.5l4.5 4.5L19 7'),bolt:sv('M13 2L4 14h7l-1 8 9-12h-7z'),brain:sv('M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3.5 3.5 0 0 0 2 5 3 3 0 0 0 5 1V4a3 3 0 0 0-2 0zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3.5 3.5 0 0 1-2 5 3 3 0 0 1-5 1V4a3 3 0 0 1 2 0z'),star:sv('M12 3l2.4 5.6 6 .5-4.6 4 1.4 5.9L12 15.9 6.8 19l1.4-5.9-4.6-4 6-.5z'),plug:sv('M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4'),box3d:sv('M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5'),video:sv('M3 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3zM16 11l5-3v8l-5-3')});
 /* реальная высота видимой области (клавиатура на телефоне не обрезает интерфейс) */
 const vv=window.visualViewport,setVh=()=>{const r=document.documentElement.style,narrow=innerWidth<=820;/* высоту по visualViewport берём только на узком экране без pinch-зума: иначе в режиме «версия для ПК» экран входа сжимается и уезжает */if(narrow&&(!vv||vv.scale<=1.02)){r.setProperty('--vh',(vv?vv.height:innerHeight)+'px');if(vv&&vv.offsetTop)scrollTo(0,0)}else if(!narrow)r.removeProperty('--vh')};
 setVh();vv?.addEventListener('resize',setVh);vv?.addEventListener('scroll',setVh);addEventListener('resize',setVh);addEventListener('orientationchange',()=>setTimeout(setVh,200));
@@ -91,6 +91,12 @@ function follow(c){unw?.();unw=null;if(c.ghost)return;unw=db.watch(c.id,d=>{if(!
    Ключ кладётся секретом в воркер (DEEPSEEK_KEY, MISTRAL_KEY, ZAI_KEY, QWEN_KEY) или в js/config.js → CFG (в base64). Нет ключа — провайдер молча не участвует. */
 const XP={ds:['deepseek','https://api.deepseek.com/v1',48000,8000],mi:['mistral','https://api.mistral.ai/v1',30000,6000],zai:['zai','https://api.z.ai/api/paas/v4',30000,6000],qw:['qwen','https://dashscope-intl.aliyuncs.com/compatible-mode/v1',30000,6000],ce:['cerebras','https://api.cerebras.ai/v1',14000,4000],nv:['nvidia','https://integrate.api.nvidia.com/v1',40000,6000],gm:['gemini','https://generativelanguage.googleapis.com/v1beta/openai',60000,8000],km:['kimi','https://api.moonshot.ai/v1',40000,8000]};
 for(const [k,[n,u,b,o]] of Object.entries(XP))P[k]={urls:[...PROXIES.map(x=>x+'/x/'+n),u],key:K[n]||'',budget:b,out:o};
+/* Kie.ai: чат-модели (OpenAI-совместимые, путь /<модель>/v1/chat/completions), картинки и видео (задачи /api/v1/jobs/*). Ключ: свой в настройках → config.js → секрет KIE_KEY воркера */
+const KIEK=()=>{let s='';try{s=localStorage.bart_kie_key||''}catch{}return s||K.kie||''};
+P.ki={urls:[...PROXIES.map(x=>x+'/kie'),'https://api.kie.ai'],get key(){return KIEK()},budget:60000,out:8000};
+const kieMode=()=>{try{return localStorage.bart_kie||'venera'}catch{return 'venera'}};
+const kieOn=()=>!!KIEK()&&!deadP.has('ki')&&(kieMode()=='always'||(kieMode()=='venera'&&VER=='venera'));
+const KIE_CHAT=()=>{let s='';try{s=localStorage.bart_kie_models||''}catch{}return (s||'gemini-4-argon,gemini-3.1-pro').split(',').map(x=>x.trim()).filter(Boolean)};
 P.km.urls.push('https://api.moonshot.cn/v1'); // ключ с platform.moonshot.cn работает только на .cn
 const lastOk={};
 async function call(p,path,opt={}){const c=P[p],bases=c.urls||[c.url],h={...(opt.headers||{}),...(c.key?{Authorization:'Bearer '+c.key}:{})},st=lastOk[p]||0;let last,r403;
@@ -133,7 +139,8 @@ async function chain(kind,prefMs){
    xs=[...(kind=='code'?[...pk(dsl,[/deepseek-chat/i]).map(m=>['ds',m]),...pk(gml,[/gemini-3.*pro/i,/gemini-2\.5-pro/i,/gemini.*flash(?!.*(lite|image|live|tts))/i]).slice(0,1).map(m=>['gm',m]),...kk.slice(0,1).map(m=>['km',m]),...pk(qwl,[/qwen3?-coder-(plus|flash)|coder-plus/i,/qwen-(max|plus)/i]).slice(0,1).map(m=>['qw',m]),...nvp.slice(0,2).map(m=>['nv',m]),...pk(mil,[/codestral/i,/mistral-large/i]).slice(0,1).map(m=>['mi',m]),...[zg[0],zg.find(m=>/flash/i.test(m))].filter(Boolean).map(m=>['zai',m]),...cep.slice(0,1).map(m=>['ce',m])]
     :[...pk(dsl,[/deepseek-chat/i]).map(m=>['ds',m]),...pk(gml,[/gemini.*flash(?!.*(lite|image|live|tts))/i,/gemini.*pro/i]).slice(0,1).map(m=>['gm',m]),...pk(mil,[/mistral-large/i,/mistral-medium/i]).slice(0,1).map(m=>['mi',m]),...kk.slice(0,1).map(m=>['km',m]),...pk(qwl,[/qwen3-max|qwen-max|qwen-plus/i]).slice(0,1).map(m=>['qw',m]),...[zg[0],zg.find(m=>/flash/i.test(m))].filter(Boolean).map(m=>['zai',m]),...nvp.slice(0,1).map(m=>['nv',m]),...cep.slice(0,1).map(m=>['ce',m])])];
   const hardQ=kind=='code'||prefMs,orCoder=orq.filter(x=>/coder/i.test(x[1])),orDs=orq.filter(x=>/deepseek/i.test(x[1])),orRest=orq.filter(x=>!/deepseek|coder/i.test(x[1]));
-  o.push(...(hardQ?[...xs,...mq,...orCoder,...orDs,...gq,...orRest]:[...gq,...xs,...mq,...orq]));
+  const kq=kind!='vision'&&kieOn()?KIE_CHAT().map(m=>['ki',m]):[];
+  o.push(...(hardQ?[...kq,...xs,...mq,...orCoder,...orDs,...gq,...orRest]:[...gq,...kq,...xs,...mq,...orq]));
   /* последний рубеж: Workers AI на вашем воркере — без ключей, работает и когда остальные ключи недействительны */
   if(PROXIES.length)(kind=='code'?['@cf/qwen/qwen2.5-coder-32b-instruct','@cf/meta/llama-3.3-70b-instruct-fp8-fast']:['@cf/meta/llama-3.3-70b-instruct-fp8-fast','@cf/qwen/qwen2.5-coder-32b-instruct']).forEach(m=>o.push(['cf',m]))}
  const seen=new Set();return orderBy(o.filter(([p,m])=>!deadP.has(p)&&(kind=='vision'||!/scout/i.test(m))&&!dead.has(m)&&!seen.has(p+m)&&seen.add(p+m)),kind)}
@@ -157,17 +164,21 @@ const stLine=am=>'<div class="stline"><i class="gd"><i></i><i></i><i></i></i><sp
 setInterval(()=>{if(!GEN)return;const t=statusText(GEN.am);document.querySelectorAll('#msgs .stt').forEach(e=>{if(e.textContent!==t)e.textContent=t});const ci=document.querySelector('#list .ci.busy');if(ci)ci.title=t},900);
 let CUT=false,LAST=null; // CUT — ответ оборван лимитом длины; LAST — модель, давшая ответ
 async function stream(p,model,messages,onD,sig,k=1,o={}){
- CUT=false;const c=P[p],body={model,messages,stream:true,temperature:o.temp??.5,max_tokens:Math.floor(((p=='groq'&&o.out)||c.out)*k)};if(p=='groq'&&/gpt-oss/.test(model))body.reasoning_effort=o.eff||'medium';
- const r=await call(p,'/chat/completions',{method:'POST',signal:sig,headers:{'Content-Type':'application/json',...(p=='or'?{'HTTP-Referer':location.origin,'X-Title':'Bart'}:{})},body:JSON.stringify(body)});
+ CUT=false;const c=P[p],body={model,messages,stream:true,temperature:o.temp??.5,max_tokens:Math.floor(((p=='groq'&&o.out)||c.out)*k)};if(p=='groq'&&/gpt-oss/.test(model))body.reasoning_effort=o.eff||'medium';if(p=='ki')body.reasoning_effort=o.eff||'medium';
+ const r=await call(p,p=='ki'?'/'+model+'/v1/chat/completions':'/chat/completions',{method:'POST',signal:sig,headers:{'Content-Type':'application/json',...(p=='or'?{'HTTP-Referer':location.origin,'X-Title':'Bart'}:{})},body:JSON.stringify(body)});
  if(!r.ok){const tx=await r.text(),w=tx.match(/try again in ([\d.]+)\s*(ms|s|m)\b/i),e=new Error(r.status+': '+tx.slice(0,200));e.status=r.status;e.body=tx;const lr=tx.match(/Limit (\d+), Requested (\d+)/i);if(lr){e.lim=+lr[1];e.req=+lr[2]};
   e.wait=(+r.headers.get('retry-after')||0)*1000||(w?+w[1]*({ms:1,s:1000,m:60000}[w[2]]):0);throw e}
- const rd=r.body.getReader(),dec=new TextDecoder();let buf='',got=false;
+ if(p=='ki'&&/json/i.test(r.headers.get('content-type')||'')){const tx=await r.text();let j={};try{j=JSON.parse(tx)}catch{}   /* Kie отвечает HTTP 200 даже при ошибке: смотрим code в теле */
+   if(j.code&&j.code!==200){const e=new Error(j.code+': '+String(j.msg||'').slice(0,160));e.status=[400,401,402,403,413,429,500,502,503].includes(+j.code)?+j.code:404;e.body=tx;throw e}
+   const cc=j.choices?.[0]?.message?.content;if(cc){onD(cc);return true}return false}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',got=false;
  for(;;){const {done,value}=await idle(rd.read(),got?40000:(o.ft||90000));if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
   for(const l of ls){if(!l.startsWith('data:')||l.includes('[DONE]'))continue;try{const j=JSON.parse(l.slice(5)).choices?.[0],d=j?.delta?.content;if(j?.finish_reason=='length')CUT=true;if(d){got=true;onD(d)}}catch{}}}
  return got}
 const WHY={429:'лимит запросов',404:'модель недоступна',413:'слишком длинный запрос',401:'ключ не принят',403:'доступ запрещён',400:'запрос отклонён'};
 /* ограничитель частоты запросов: не чаще одного запроса к провайдеру за GAP мс (бесплатные тарифы: Groq ≈30/мин) */
 const GAP={groq:2200,ms:1200,or:3200,cf:1500,ds:600,mi:1500,zai:800,qw:800,ce:800,nv:1600,gm:1500,km:1200},nextAt={groq:0,ms:0,or:0,cf:0,ds:0,mi:0,zai:0,qw:0,ce:0,nv:0,gm:0,km:0};
+GAP.ki=1000;nextAt.ki=0;
 async function gate(p,sig){const now=Date.now(),at=Math.max(now,nextAt[p]);nextAt[p]=at+GAP[p];if(at>now)await sleep(at-now,sig)}
 /* mk(провайдер, k) → сообщения (k<1 — сжатый запрос); rs() — сброс частично пришедшего ответа перед новой моделью */
 const fitK={}; // запомненный коэффициент сжатия запроса под лимиты токенов модели
@@ -182,7 +193,7 @@ async function tryChain(list,mk,onD,sig,label,rs=()=>{},opt={}){const errs=[];
    catch(e){if(e.name=='AbortError')throw e;const st=e.status||0;console.warn('model failed',m,e.message);
     const fit=e.lim&&e.req?Math.max(.3,e.lim/e.req*.8):.5; // во сколько раз ужать запрос, чтобы влез в лимит токенов
     if(st==429){if(a==0&&e.wait&&e.wait<=8000){await sleep(e.wait+250,sig);if(e.req>e.lim)k=fitK[m]=Math.min(fitK[m]||1,fit);continue}cool[m]=Date.now()+(/per[- ]day|daily|free-models-per-day/i.test(e.body||'')?36e5:Math.max(e.wait||0,20000))}
-    else if(st==404)dead.add(m);
+    else if(st==404||st==410)dead.add(m);
     else if(st==401||st==402)deadP.add(p);else if(st==403)coolP[p]=Date.now()+18e4; // 403 (чаще всего блок по региону) — пауза на 3 мин, а не навсегда
     else if((st==413||st==400)&&a==0&&/too large|context|token|length|limit|max_tokens/i.test(e.body||'')){k=fitK[m]=Math.min(fitK[m]||1,fit);continue}
     errs.push({t:nm+': '+(WHY[st]||(st?'ошибка '+st:'нет связи'))+(st?' ('+st+')':''),st});break}}}
@@ -198,11 +209,20 @@ async function msImage(prompt,sig){
  for(let i=0;i<60;i++){await sleep(2000,sig);const t=await(await fetch(P.ms.url+'/tasks/'+id,{signal:sig,headers:{...h,'X-ModelScope-Task-Type':'image_generation'}})).json();
   if(t.task_status=='SUCCEED'&&t.output_images?.[0])return t.output_images[0];if(t.task_status=='FAILED')throw new Error(t.errors?.message||'генерация не удалась')}
  throw new Error('генерация заняла слишком много времени')}
+/* картинки через Kie.ai (задача createTask → recordInfo), платно: кредиты Kie */
+async function kieImage(prompt,sig){
+ const H={'Content-Type':'application/json'},r=await call('ki','/api/v1/jobs/createTask',{method:'POST',signal:sig,headers:H,body:JSON.stringify({model:'grok-imagine/text-to-image',input:{prompt,aspect_ratio:'1:1'}})}),j=await r.json().catch(()=>({}));
+ if(j.code!==200||!j.data?.taskId){if([401,402].includes(+j.code))deadP.add('ki');throw new Error('Kie '+(j.code||r.status)+': '+String(j.msg||'').slice(0,120))}
+ for(let i=0;i<50;i++){await sleep(i<3?3000:4000,sig);const q=await(await call('ki','/api/v1/jobs/recordInfo?taskId='+encodeURIComponent(j.data.taskId),{signal:sig})).json().catch(()=>({})),d=q.data||{};
+  if(d.state=='success'){const u=JSON.parse(d.resultJson||'{}').resultUrls?.[0];if(u)return u;throw new Error('Kie: нет ссылки на результат')}
+  if(d.state=='fail')throw new Error('Kie: '+(d.failMsg||'генерация не удалась'))}
+ throw new Error('Kie: генерация заняла слишком много времени')}
 async function draw(am,t,sig){
  am.m=VN();genStart(am,'Генерация');let p='';
  try{await tryChain(await chain('text'),()=>[{role:'system',content:'Convert the user request into one detailed English prompt for an image generator (subject, style, lighting, composition). If the image must contain written text, keep that text verbatim in quotes. Output only the prompt text.'},{role:'user',content:t}],d=>p+=d,sig,()=>{},()=>{p=''});p=clean(p).trim()}catch(e){if(e.name=='AbortError')throw e}
  p=p||t;am.pr=p;let u=null,why='';
- if(P.ms.key&&!deadP.has('ms'))try{u=await msImage(p,sig)}catch(e){if(e.name=='AbortError')throw e;console.warn('ModelScope image failed',e);if(/ 40[13]:/.test(e.message)){deadP.add('ms');msWhy='ModelScope просит привязать аккаунт Alibaba Cloud (см. README)'}why=deadP.has('ms')?msWhy:e instanceof TypeError?(await fetch(P.ms.url+'/models',{mode:'no-cors',signal:sig}).then(()=>'ModelScope виден, но браузер блокирует ответ (CORS) — нужен прокси, см. README',()=>'ModelScope не открывается из вашей сети — попробуйте VPN или прокси, см. README')):e.message}
+ if(kieOn())try{u=await kieImage(p,sig)}catch(e){if(e.name=='AbortError')throw e;console.warn('Kie image failed',e);why='Kie: '+e.message}
+  if(!u&&P.ms.key&&!deadP.has('ms'))try{u=await msImage(p,sig)}catch(e){if(e.name=='AbortError')throw e;console.warn('ModelScope image failed',e);if(/ 40[13]:/.test(e.message)){deadP.add('ms');msWhy='ModelScope просит привязать аккаунт Alibaba Cloud (см. README)'}why=deadP.has('ms')?msWhy:e instanceof TypeError?(await fetch(P.ms.url+'/models',{mode:'no-cors',signal:sig}).then(()=>'ModelScope виден, но браузер блокирует ответ (CORS) — нужен прокси, см. README',()=>'ModelScope не открывается из вашей сети — попробуйте VPN или прокси, см. README')):e.message}
  else why=deadP.has('ms')?msWhy:'ключ ModelScope не задан';
  let fl='';
  if(!u&&PROXIES.length)try{u=await cfImg('/ai/image',{prompt:p},sig);fl='Flux'}
@@ -455,6 +475,7 @@ function build(hist,budget,sys=SYS_CORE+SYS_SHORT){
  const first=hist[0];if(n>8&&first?.r=='user'&&(first.t||'').length>20)kept.unshift({role:'user',content:'[Начало этого чата: исходная задача и требования пользователя — продолжай их соблюдать]\n'+cap(first.t,1200)});return [{role:'system',content:sys},...kept]}
 async function run(c,am){const F=await FEAT,V=VERS[VER],THINK=!!S.think;let webCtx='',webDone=false;
  const hist=c.msgs.slice(0,-1),last=hist[hist.length-1],att=last.a||[];
+  if(F.videoIntent&&F.videoIntent(last.t||'',att)){am.m=VN();am.t='🎬 Видео делается в **Видеостудии** — я открыл её и вставил ваш запрос. Выберите модель и формат, затем нажмите «Создать». Генерация тратит кредиты Kie.ai и занимает 1–5 минут; готовый ролик останется в студии (файлы Kie хранятся 14 дней — скачайте нужное).';return}
  const bgImg=att.find(x=>x.k=='img');if(bgImg&&BG_RE.test(last.t||''))return removeBgFlow(am,bgImg);
  if(!att.some(x=>x.k=='img')&&EDIT_RE.test(last.t||'')&&REF_RE.test(last.t||'')&&!ASK_RE.test(last.t||'')&&!NOTIMG_RE.test(last.t||'')){const pm=prevImg(c);if(pm)return editImg(am,last,ctl.signal,{k:'img',u:pm.img,pr:pm.pr||'',d:DATA.get(pm)})}
  if(last.e)return editImg(am,last,ctl.signal);
@@ -984,6 +1005,6 @@ const openChat=id=>{const c=[...GH,GEN?.c,...CH].find(x=>x&&x.id==id);if(!c)retu
 window.__bart={S,db,VERS,SV,ic,esc,PROXIES,hooks:null,
  get CH(){return CH},get GH(){return GH},uid:()=>uid,fs:()=>fs,
  getVer:()=>VER,setVer:v=>{if(!VERS[v])return;VER=v;try{localStorage.bart_ver=v}catch{}},
- addFiles,chips,toast,renderMsgs,renderList,namedFiles,imgSrc,lbOpen,openChat,dlBlob,openFrame,withShim,
+ addFiles,chips,toast,kieKey:KIEK,kieMode,askLLM,uploadImg:async f=>up((await shrink(f)).blob),renderMsgs,renderList,namedFiles,imgSrc,lbOpen,openChat,dlBlob,openFrame,withShim,
  readText:async f=>{const it={n:f.name,k:'file',s:f.size};await readFile(f,it);return it.text||''}};
 const FEAT=import('./features.js').then(m=>m.default(window.__bart)).catch(e=>{console.warn('features.js не загрузился',e);return {}});

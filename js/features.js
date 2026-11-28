@@ -379,6 +379,12 @@ export default function init(A) {
         <p class="sub2">Встроено: интернет-поиск и чтение страниц, геолокация, GitHub, 3D (three.js). Свой плагин — это адрес (URL), на который агент отправляет POST с JSON <code>{query, text, location}</code> и ждёт текст или JSON в ответ (нужен CORS).</p>
         ${pl.map(p => `<div class="plug">${sw('plugin', p.on, esc(p.name), esc(p.desc || p.url), `data-id="${p.id}"`)}<button type="button" class="icb" data-act="plugin-del" data-id="${p.id}" title="Удалить">${ic('delete')}</button></div>`).join('')}
         <div class="pladd"><input id="pl-name" placeholder="Название (латиницей), напр. weather"><input id="pl-url" placeholder="https://…/api"><input id="pl-desc" placeholder="Когда его вызывать: напр. «курсы валют»"><button type="button" class="btn alt sm" data-act="plugin-add">Добавить плагин</button></div></section>
+      <section class="sec"><h4>${ic('star')} Kie.ai</h4>
+        <p class="sub2">Видеостудия, умные ответы и картинки. Ключ: ${kieKeyState()}.</p>
+        <input id="kie-key" type="password" placeholder="Свой ключ Kie.ai (необязательно)" autocomplete="off"><button type="button" class="btn alt sm" data-act="kie-key">Сохранить ключ</button>
+        <p class="sub2">Умные ответы и картинки через Kie.ai (тратят кредиты):</p>${seg('kiem', lsGet('bart_kie') || 'venera', [['venera', 'Только VENERA'], ['always', 'Всегда'], ['off', 'Выкл']])}
+        <label class="fld">Чат-модели Kie.ai (через запятую)<input id="kie-models" value="${esc(lsGet('bart_kie_models') || 'gemini-4-argon,gemini-3.1-pro')}"></label>
+        <div class="rowb"><button type="button" class="btn alt sm" data-act="kie-models">Сохранить список</button><button type="button" class="btn alt sm" data-act="kie-bal">Проверить баланс</button><button type="button" class="btn alt sm" data-act="open-studio">Открыть студию</button></div></section>
       <section class="sec"><h4>${ic('star')} Оформление</h4>
         <p class="sub2">Анимации интерфейса</p>${seg('anim', anim, [['full', 'Полные'], ['soft', 'Мягкие'], ['off', 'Выкл']])}
         <p class="sub2">Лёгкий режим стекла (для слабых телефонов — меньше размытия и эффектов)</p>${seg('lite', lite, [['auto', 'Авто'], ['on', 'Вкл'], ['off', 'Выкл']])}</section>`;
@@ -518,6 +524,198 @@ export default function init(A) {
       note('Закоммичено: ' + path);
     } catch (e) { note(e.message || 'Не удалось закоммитить'); }
     b.disabled = false; b.classList.remove('ld');
+  };
+
+  /* ---------- 9b. Видеостудия (Kie.ai): видео, картинки, звук ---------- */
+  const SF = { tab: 'video', v: { model: 'kling-3.0/video', prompt: '', ratio: '16:9', dur: '5', q: 'std', sound: false, img: '', custom: '', json: '' }, i: { model: 'grok-imagine/text-to-image', prompt: '', ratio: '1:1', custom: '', json: '' }, a: { model: 'elevenlabs/text-to-speech-multilingual-v2', text: '', voice: 'Rachel', speed: 1, custom: '', json: '' }, ...jget('bart_studio_form', {}) };
+  const sfSave = () => lsSet('bart_studio_form', JSON.stringify(SF));
+  let jobs = jget('bart_studio_jobs', []);
+  const jobsSave = () => lsSet('bart_studio_jobs', JSON.stringify(jobs.slice(0, 40)));
+  const ACTIVE = ['created', 'waiting', 'queuing', 'generating'];
+  const KINDS_ST = { video: 'Видео', image: 'Картинка', audio: 'Звук' };
+  const STATE_RU = { created: 'отправлено', waiting: 'в очереди', queuing: 'в очереди', generating: 'генерируется', success: 'готово', fail: 'ошибка' };
+  async function kie(path, opt = {}) {
+    const key = A.kieKey(); let last;
+    for (const b of [...A.PROXIES.map(x => x + '/kie'), 'https://api.kie.ai']) {
+      try {
+        const r = await fetch(b + path, { ...opt, headers: { ...(opt.body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { Authorization: 'Bearer ' + key } : {}) }, signal: opt.signal || tmo(30000) });
+        if (r.status === 404 || r.status >= 502) { last = new Error('Kie.ai: HTTP ' + r.status + ' (обновите код воркера proxy/worker.js)'); continue; }
+        return await r.json();
+      } catch (e) { last = e; }
+    }
+    throw new Error((last && last.message && !/Failed to fetch|NetworkError|Load failed/i.test(last.message)) ? last.message : 'Kie.ai недоступен из вашей сети — обновите воркер (proxy/worker.js) или попробуйте позже');
+  }
+  const hasKieKey = () => !!A.kieKey();
+  function buildJob(tab) {
+    const f = SF[tab === 'video' ? 'v' : tab === 'image' ? 'i' : 'a'];
+    const custom = f.model === 'custom';
+    let model, input;
+    if (custom) {
+      model = (f.custom || '').trim(); if (!model) throw new Error('Укажите id модели (его видно на странице модели в docs.kie.ai)');
+      try { input = f.json.trim() ? JSON.parse(f.json) : {}; } catch { throw new Error('Параметры — некорректный JSON'); }
+      if (tab === 'audio') { if (!input.text && f.text) input.text = f.text; } else if (!input.prompt && f.prompt) input.prompt = f.prompt;
+      if (tab === 'video' && f.img && !input.image_url && !input.image_urls) input.image_urls = [f.img];
+    } else if (tab === 'video') {
+      if (!f.prompt.trim()) throw new Error('Опишите видео');
+      model = 'kling-3.0/video';
+      input = { prompt: f.prompt.trim(), sound: !!f.sound, duration: String(f.dur), mode: f.q, multi_shots: false };
+      if (f.img) input.image_urls = [f.img]; else input.aspect_ratio = f.ratio;
+    } else if (tab === 'image') {
+      if (!f.prompt.trim()) throw new Error('Опишите картинку');
+      model = 'grok-imagine/text-to-image'; input = { prompt: f.prompt.trim(), aspect_ratio: f.ratio };
+    } else {
+      if (!f.text.trim()) throw new Error('Введите текст для озвучки');
+      model = 'elevenlabs/text-to-speech-multilingual-v2';
+      input = { text: f.text.trim(), voice: f.voice || 'Rachel', stability: 0.5, similarity_boost: 0.75, style: 0, speed: +f.speed || 1, language_code: '' };
+    }
+    return { model, input, title: (tab === 'audio' ? f.text : f.prompt) || model };
+  }
+  async function startJob(tab, b) {
+    if (!hasKieKey()) { note('Нужен ключ Kie.ai: добавьте его в «Ещё → Kie.ai»'); return; }
+    let spec; try { spec = buildJob(tab); } catch (e) { note(e.message); return; }
+    if (!sessionStorage.getItem('kieOk')) { if (!confirm('Генерация расходует кредиты вашего аккаунта Kie.ai. Продолжить?')) return; sessionStorage.setItem('kieOk', '1'); }
+    if (b) { b.disabled = true; b.classList.add('ld'); }
+    try {
+      const j = await kie('/api/v1/jobs/createTask', { method: 'POST', body: JSON.stringify({ model: spec.model, input: spec.input }) });
+      if (j.code !== 200 || !j.data || !j.data.taskId) throw new Error(j.msg ? 'Kie.ai: ' + j.msg + (j.code ? ' (' + j.code + ')' : '') : 'Kie.ai не принял задачу — проверьте ключ и баланс');
+      jobs.unshift({ id: 'j' + Date.now().toString(36), taskId: j.data.taskId, kind: tab, model: spec.model, title: String(spec.title).slice(0, 200), state: 'created', t: Date.now(), urls: [] });
+      jobsSave(); ensurePoll(); SF.tab = 'jobs'; sfSave(); if (curView && curView.name === 'studio') render(); note('Задача отправлена — результат появится здесь');
+    } catch (e) { note(e.message || 'Не удалось отправить задачу'); }
+    if (b) { b.disabled = false; b.classList.remove('ld'); }
+  }
+  let pollT = null;
+  function ensurePoll() { if (!pollT) { pollT = setInterval(pollAll, 5000); setTimeout(pollAll, 1500); } }
+  async function pollAll() {
+    const act = jobs.filter(j => ACTIVE.includes(j.state) && Date.now() - j.t < 4 * 3600e3);
+    if (!act.length) { clearInterval(pollT); pollT = null; return; }
+    for (const j of act) {
+      try {
+        const r = await kie('/api/v1/jobs/recordInfo?taskId=' + encodeURIComponent(j.taskId), { signal: tmo(20000) });
+        if (r.code !== 200) { if (+r.code === 422) { j.state = 'fail'; j.err = 'задача не найдена в вашем аккаунте'; } continue; }
+        const d = r.data || {}; j.state = d.state || j.state; j.progress = d.progress;
+        if (d.state === 'success') {
+          let rj = {}; try { rj = JSON.parse(d.resultJson || '{}'); } catch {}
+          j.urls = rj.resultUrls || (rj.resultUrl ? [rj.resultUrl] : []); j.cost = d.creditsConsumed;
+          note('Готово: ' + KINDS_ST[j.kind].toLowerCase() + ' «' + j.title.slice(0, 30) + '»');
+        } else if (d.state === 'fail') { j.err = d.failMsg || d.failCode || 'ошибка генерации'; note('Не получилось: ' + String(j.err).slice(0, 80)); }
+      } catch (e) { /* сеть моргнула — повторим на следующем круге */ }
+    }
+    jobsSave(); if (curView && curView.name === 'studio' && SF.tab === 'jobs') $('#st-jobs') && ($('#st-jobs').innerHTML = jobsHTML());
+  }
+  if (jobs.some(j => ACTIVE.includes(j.state) && Date.now() - j.t < 4 * 3600e3)) ensurePoll();
+  const isVid = u => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u), isAud = u => /\.(mp3|wav|ogg|m4a|aac|flac)(\?|$)/i.test(u);
+  const mediaHTML = (j, u) => j.kind === 'video' || isVid(u) ? `<video controls playsinline preload="metadata" src="${esc(u)}"></video>`
+    : j.kind === 'audio' || isAud(u) ? `<audio controls preload="none" src="${esc(u)}"></audio>`
+    : `<img loading="lazy" src="${esc(u)}" alt="" data-act="st-view" data-u="${esc(u)}">`;
+  function jobsHTML() {
+    if (!jobs.length) return '<p class="empty">Задач пока нет. Создайте первое видео, картинку или озвучку — они появятся здесь.</p>';
+    return jobs.map(j => {
+      const act = ACTIVE.includes(j.state);
+      return `<div class="jb ${j.state}"><div class="jh"><b>${esc(KINDS_ST[j.kind] || j.kind)}</b><span title="${esc(j.title)}">${esc(j.title.slice(0, 90))}</span><em>${esc(STATE_RU[j.state] || j.state)}</em></div>
+        ${act ? `<div class="bar"><i style="width:${Math.max(8, Math.min(97, +j.progress || 8))}%"></i></div><small>Видео обычно занимает 1–5 минут. Можно закрыть окно — задача продолжится.</small>` : ''}
+        ${j.state === 'fail' ? `<p class="err">${esc(String(j.err || 'ошибка').slice(0, 220))}</p>` : ''}
+        ${(j.urls || []).map(u => `<div class="jm">${mediaHTML(j, u)}<div class="ja"><a class="btn alt sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer" download>Скачать</a>${j.kind === 'image' ? `<button type="button" class="btn alt sm" data-act="st-attach" data-u="${esc(u)}" data-t="${esc(j.title.slice(0, 40))}">В чат</button>` : ''}</div></div>`).join('')}
+        <div class="ja">${j.state === 'fail' ? `<button type="button" class="btn alt sm" data-act="st-retry" data-id="${j.id}">Повторить</button>` : ''}${j.cost ? `<small>${esc(j.cost)} кр.</small>` : ''}<button type="button" class="icb" data-act="st-del" data-id="${j.id}" title="Убрать из списка">${ic('delete')}</button></div></div>`;
+    }).join('');
+  }
+  const opts = (cur, list) => list.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('');
+  const segF = (key, cur, list) => `<div class="seg wrap">${list.map(([v, l]) => `<button type="button" data-act="sf" data-k="${key}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const customBox = (f) => f.model === 'custom' ? `<label class="fld">Id модели<input data-ty="sf" data-k="custom" placeholder="например kling-3.0/video" value="${esc(f.custom)}"></label>
+      <label class="fld">Параметры (JSON, поле input из документации)<textarea data-ty="sf" data-k="json" rows="4" placeholder='{"prompt": "…", "duration": "5"}'>${esc(f.json)}</textarea></label>
+      <p class="sub2">Скопируйте id и пример input со страницы модели на docs.kie.ai (Wan, Hailuo, Seedance, Veo-через-Market, Flux, Nano Banana и др.). Поле prompt подставится из описания выше.</p>` : '';
+  VIEWS.studio = {
+    title: 'Видеостудия',
+    html: () => {
+      const T = [['video', 'Видео'], ['image', 'Картинки'], ['audio', 'Звук'], ['jobs', 'Задачи' + (jobs.some(j => ACTIVE.includes(j.state)) ? ' •' : '')]];
+      const f = SF.v, g = SF.i, h = SF.a;
+      let body = '';
+      if (SF.tab === 'video') body = `<label class="fld">Модель<select data-ty="sf" data-k="model">${opts(f.model, [['kling-3.0/video', 'Kling 3.0 — видео со звуком, 3–15 с'], ['custom', 'Другая модель Kie.ai…']])}</select></label>
+        <label class="fld">Описание видео<textarea data-ty="sf" data-k="prompt" rows="4" placeholder="Что происходит, камера, свет, стиль. Например: «Рассвет над горным озером, медленный пролёт камеры, туман, кинематографично»">${esc(f.prompt)}</textarea></label>
+        <button type="button" class="btn alt sm" data-act="st-enh" data-tab="video">✨ Улучшить описание</button>
+        ${f.model !== 'custom' ? `<div class="fld"><span>Формат</span>${segF('ratio', f.ratio, [['16:9', '16:9'], ['9:16', '9:16'], ['1:1', '1:1']])}</div>
+        <div class="fld"><span>Длительность, сек</span>${segF('dur', f.dur, [['3', '3'], ['5', '5'], ['8', '8'], ['10', '10'], ['15', '15']])}</div>
+        <div class="fld"><span>Качество</span>${segF('q', f.q, [['std', 'Стандарт 720p'], ['pro', 'Про'], ['4K', '4K']])}</div>
+        ${sw('sf-sound', f.sound, 'Звук и речь в видео', 'Дороже: с озвучкой и шумами')}` : ''}
+        <div class="fld"><span>Стартовый кадр (необязательно) — «оживить» картинку</span>
+          <input data-ty="sf" data-k="img" placeholder="https://… ссылка на картинку" value="${esc(f.img)}">
+          <div class="rowb"><button type="button" class="btn alt sm" data-act="st-up">Загрузить фото</button><button type="button" class="btn alt sm" data-act="st-lib">Из библиотеки</button>${f.img ? '<button type="button" class="btn alt sm" data-act="st-noimg">Убрать</button>' : ''}</div>
+          <input type="file" id="st-file" accept="image/*" hidden></div>
+        ${customBox(f)}
+        <button type="button" class="btn big" data-act="st-go" data-tab="video">Создать видео</button>`;
+      else if (SF.tab === 'image') body = `<label class="fld">Модель<select data-ty="sf" data-k="model" data-t="i">${opts(g.model, [['grok-imagine/text-to-image', 'Grok Imagine'], ['custom', 'Другая модель Kie.ai…']])}</select></label>
+        <label class="fld">Описание картинки<textarea data-ty="sf" data-k="prompt" data-t="i" rows="4" placeholder="Что на картинке, стиль, свет, композиция">${esc(g.prompt)}</textarea></label>
+        <button type="button" class="btn alt sm" data-act="st-enh" data-tab="image">✨ Улучшить описание</button>
+        ${g.model !== 'custom' ? `<div class="fld"><span>Формат</span>${segF('ratio', g.ratio, [['1:1', '1:1'], ['3:2', '3:2'], ['2:3', '2:3'], ['16:9', '16:9'], ['9:16', '9:16']]).replace(/data-act="sf"/g, 'data-act="sf" data-t="i"')}</div>` : ''}
+        ${customBox(g).replace(/data-ty="sf"/g, 'data-ty="sf" data-t="i"')}
+        <button type="button" class="btn big" data-act="st-go" data-tab="image">Создать картинку</button>`;
+      else if (SF.tab === 'audio') body = `<label class="fld">Модель<select data-ty="sf" data-k="model" data-t="a">${opts(h.model, [['elevenlabs/text-to-speech-multilingual-v2', 'ElevenLabs — озвучка текста (много языков)'], ['custom', 'Другая модель Kie.ai…']])}</select></label>
+        <label class="fld">Текст для озвучки<textarea data-ty="sf" data-k="text" data-t="a" rows="5" placeholder="Что должен произнести голос">${esc(h.text)}</textarea></label>
+        ${h.model !== 'custom' ? `<label class="fld">Голос<input data-ty="sf" data-k="voice" data-t="a" placeholder="Rachel" value="${esc(h.voice)}"></label>
+        <div class="fld"><span>Скорость</span>${segF('speed', h.speed, [['0.8', '0.8×'], ['1', '1×'], ['1.2', '1.2×']]).replace(/data-act="sf"/g, 'data-act="sf" data-t="a"')}</div>` : ''}
+        ${customBox(h).replace(/data-ty="sf"/g, 'data-ty="sf" data-t="a"')}
+        <p class="sub2">Музыка Suno и другие звуковые модели с отдельным API пока не подключены. Через «Другая модель» работают модели Market с общим форматом задач.</p>
+        <button type="button" class="btn big" data-act="st-go" data-tab="audio">Озвучить</button>`;
+      else body = `<div id="st-jobs" class="jobs">${jobsHTML()}</div>`;
+      return `<div class="seg wrap tabs">${T.map(([k, l]) => `<button type="button" data-act="st-tab" data-v="${k}" class="${SF.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        ${hasKieKey() ? '' : '<p class="warn">Ключ Kie.ai не задан. Добавьте его в «Ещё → Kie.ai» — без него студия не работает.</p>'}
+        ${body}<p class="sub2">Результаты на серверах Kie.ai хранятся около 14 дней — скачивайте нужное. Кредиты списываются с вашего аккаунта Kie.ai.</p>`;
+    },
+    after: () => {
+      const fl = $('#st-file');
+      if (fl) fl.onchange = async () => { const x = fl.files[0]; if (!x) return; note('Загружаю фото…'); try { SF.v.img = await A.uploadImg(x); sfSave(); render(); } catch (e) { note(e.message || 'Не удалось загрузить фото'); } };
+      if (SF.tab === 'jobs' && jobs.some(j => ACTIVE.includes(j.state))) ensurePoll();
+    }
+  };
+  const sfObj = el => SF[({ i: 'i', a: 'a' })[el.dataset.t] || 'v'];
+  ACT['st-tab'] = b => { SF.tab = b.dataset.v; sfSave(); render(); };
+  ACT['ty:sf'] = el => { const o = sfObj(el); o[el.dataset.k] = el.value; sfSave(); if (el.dataset.k === 'model') render(); };
+  ACT['sf'] = b => { const o = sfObj(b); o[b.dataset.k] = b.dataset.v; sfSave(); render(); };
+  ACT['in:sf-sound'] = i => { SF.v.sound = i.checked; sfSave(); };
+  ACT['st-go'] = b => startJob(b.dataset.tab, b);
+  ACT['st-up'] = () => $('#st-file').click();
+  ACT['st-noimg'] = () => { SF.v.img = ''; sfSave(); render(); };
+  ACT['st-lib'] = () => {
+    const imgs = collect().filter(x => x.url && (x.kind === 'img' || x.kind === 'gen') && /^https?:/.test(x.url)).slice(0, 12);
+    if (!imgs.length) { note('В библиотеке нет картинок с публичной ссылкой — загрузите фото'); return; }
+    const box = document.createElement('div'); box.className = 'libpick';
+    box.innerHTML = imgs.map((x, i) => `<button type="button" data-i="${i}"><img src="${esc(x.url)}" alt=""></button>`).join('');
+    const host = $('[data-act=st-lib]').closest('.fld'); const old = $('.libpick', host); if (old) { old.remove(); return; } host.appendChild(box);
+    box.onclick = e => { const bt = e.target.closest('[data-i]'); if (!bt) return; SF.v.img = imgs[+bt.dataset.i].url; sfSave(); render(); };
+  };
+  ACT['st-enh'] = async b => {
+    const tab = b.dataset.tab, o = SF[tab === 'video' ? 'v' : 'i'];
+    if (!o.prompt.trim()) { note('Сначала напишите хотя бы пару слов'); return; }
+    b.disabled = true; b.classList.add('ld');
+    try {
+      const sys = tab === 'video' ? 'Rewrite the user idea as ONE detailed English prompt for an AI video generator: subject, action, camera movement, lighting, style, mood; 40–90 words; no lists. If speech or text must appear, keep it verbatim in quotes. Output only the prompt.' : 'Rewrite the user idea as ONE detailed English prompt for an AI image generator: subject, style, lighting, composition, details; 30–70 words. If text must appear in the image, keep it verbatim in quotes. Output only the prompt.';
+      const r = await A.askLLM(sys, o.prompt.trim().slice(0, 800), { out: 400 });
+      if (r) { o.prompt = r.replace(/^["«]|["»]$/g, ''); sfSave(); render(); note('Описание улучшено'); }
+    } catch (e) { note('Не удалось улучшить описание'); }
+    b.disabled = false; b.classList.remove('ld');
+  };
+  ACT['st-view'] = b => A.lbOpen([b.dataset.u], 0);
+  ACT['st-attach'] = b => { S.files.push({ k: 'img', n: b.dataset.t || 'картинка', url: b.dataset.u, urlP: b.dataset.u, data: b.dataset.u, ok: true }); A.chips(); closeSheet(); note('Картинка прикреплена к сообщению'); };
+  ACT['st-del'] = b => { jobs = jobs.filter(j => j.id !== b.dataset.id); jobsSave(); render(); };
+  ACT['st-retry'] = b => { const j = jobs.find(x => x.id === b.dataset.id); if (!j) return; j.state = 'created'; j.err = ''; j.t = Date.now(); j.urls = []; jobsSave(); ensurePoll(); render(); };
+  hooks.openStudio = o => {
+    if (o && o.prompt) { SF.v.prompt = o.prompt; if (SF.v.model !== 'custom') SF.v.model = 'kling-3.0/video'; }
+    SF.tab = (o && o.tab) || 'video'; sfSave(); openSheet('studio');
+  };
+  const VIDEO_RE = /(?:сгенерируй|сгенерировать|сделай|сделать|создай|создать|сними|запусти|хочу|нужн[оы]|сотвори)\s+(?:мне\s+|нам\s+)?(?:\S+\s+){0,3}?(?:видео|видеоролик|ролик|клип|анимаци\w+)|(?:generate|make|create)\s+(?:me\s+)?(?:an?\s+)?(?:\w+\s+){0,2}video/i;
+  hooks.videoIntent = (text, att) => {
+    if (!hasKieKey() || !VIDEO_RE.test(text || '') || /код|сайт|скрипт|программ|монтаж\s+в\s+|ffmpeg/i.test(text)) return false;
+    const clean = text.trim();
+    setTimeout(() => hooks.openStudio({ tab: 'video', prompt: clean.slice(0, 500) }), 250);
+    return true;
+  };
+  /* настройки Kie.ai (используются в «Ещё») */
+  const kieKeyState = () => lsGet('bart_kie_key') ? 'ваш личный ключ (хранится в этом браузере)' : A.kieKey() ? 'ключ из config.js' : 'не задан — можно добавить секрет KIE_KEY в воркере или ввести ключ ниже';
+  ACT['kie-key'] = () => { const v = ($('#kie-key').value || '').trim(); if (!v) { try { localStorage.removeItem('bart_kie_key'); } catch {} note('Личный ключ удалён'); } else { lsSet('bart_kie_key', v); note('Ключ сохранён'); } render(); };
+  ACT['kiem'] = b => { lsSet('bart_kie', b.dataset.v); render(); };
+  ACT['open-studio'] = () => go('studio', 'settings');
+  ACT['kie-models'] = () => { lsSet('bart_kie_models', ($('#kie-models').value || '').trim()); note('Список моделей сохранён'); };
+  ACT['kie-bal'] = async b => {
+    b.disabled = true; try { const r = await kie('/api/v1/chat/credit'); b.textContent = (r.code === 200 && r.data != null) ? 'Баланс: ' + r.data : 'Баланс недоступен'; } catch { b.textContent = 'Баланс недоступен'; } b.disabled = false;
   };
 
   /* ---------- 10. Вход пользователя ---------- */
