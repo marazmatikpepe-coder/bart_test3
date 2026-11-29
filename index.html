@@ -79,7 +79,7 @@ d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
     <div id="pfilter" class="pfilter" hidden></div>
     <div id="list"></div>
     <button class="btn alt" id="inst" hidden><span data-ic="download"></span> Установить приложение</button>
-    <div class="foot"><div><div id="who"></div><small id="dev"></small></div><button class="icb" id="diag" title="Проверка моделей и прокси" hidden>🔧</button><button class="icb" id="theme" title="Тема" data-ic="theme"></button><button class="icb" id="out" title="Выйти" data-ic="logout"></button></div>
+    <div class="foot"><div><div id="who"></div><small id="dev"></small></div><button class="icb" id="diag" title="Проверка моделей и прокси" hidden data-ic="gear"></button><button class="icb" id="theme" title="Тема" data-ic="theme"></button><button class="icb" id="out" title="Выйти" data-ic="logout"></button></div>
   </aside>
   <main>
     <header><button class="icb" id="menu" data-ic="menu"></button><div class="vwrap"><button type="button" id="ver" class="vbtn" aria-haspopup="listbox" aria-expanded="false" title="Версия Bart"><span class="vic"><i class="ic" data-i="brain"></i></span><span class="vn">Bart 1.4 <b>DeepThink</b></span><span class="chev"><i class="ic" data-i="chev"></i></span></button><div id="vmenu" class="vmenu" role="listbox" hidden></div></div><span id="ttl">Новый чат</span><button class="icb" id="gtoggle" title="Призрачный чат: не сохраняется" data-ic="ghost"></button><button class="icb" id="share" title="Поделиться чатом" data-ic="share" hidden></button></header>
@@ -88,7 +88,7 @@ d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
       <h2>Чем помочь?</h2>
       <p class="gnote">Этот чат не сохраняется: он пропадёт при перезагрузке страницы</p>
       <button type="button" id="pbadge" class="pbadge" hidden></button>
-      <div class="sug"><button>Нарисуй уютный домик в лесу</button><button>Напиши код сайта-визитки</button><button>Разбери мой файл</button><button>Опиши, что на фото</button></div>
+      <div class="sug"><button><i class="ic" data-i="palette"></i>Нарисуй уютный домик в лесу</button><button><i class="ic" data-i="code"></i>Напиши код сайта-визитки</button><button><i class="ic" data-i="files"></i>Разбери мой файл</button><button><i class="ic" data-i="photo"></i>Опиши, что на фото</button></div>
     </div>
     <div id="msgs"></div>
     <footer>
@@ -100,6 +100,7 @@ d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
         <button class="icb tgl" id="think" type="button" data-ic="bulb" title="Режим размышления: Bart сначала продумывает ответ" aria-pressed="false"></button>
         <button class="icb tgl" id="web" type="button" data-ic="globe" title="Интернет: искать в сети для ответа" aria-pressed="false"></button>
         <textarea id="inp" rows="1" placeholder="Напишите Bart…"></textarea>
+        <button class="icb vcall" id="call-btn" type="button" data-ic="wave" title="Голосовой режим (звонок)"></button>
         <button class="send" id="go" data-ic="send"></button>
       </div>
       <input type="file" id="fi" multiple hidden>

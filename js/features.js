@@ -8,6 +8,9 @@
    · настройки анимаций и «лёгкого» режима для слабых телефонов.
    Модуль получает от app.js объект A (window.__bart) и возвращает хуки, которые app.js вызывает при ответе.
    ===================================================================== */
+import createBrain from './brain.js';
+import createVoice from './voice.js';
+
 export default function init(A) {
   const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
   const esc = A.esc, ic = A.ic, S = A.S, R = document.documentElement;
@@ -24,10 +27,11 @@ export default function init(A) {
   const vbtn = $('#ver'), vmenu = $('#vmenu');
   if (vbtn && vmenu) {
     vmenu.innerHTML = Object.values(A.VERS).map(v =>
-      `<button type="button" role="option" data-v="${v.id}"><span class="vi vi-${v.id}">${ic(v.icon)}</span><span class="vt"><b>${esc(v.name)}</b><small>${esc(v.desc)}</small></span><span class="vc">${ic('check')}</span></button>`).join('');
+      `<button type="button" role="option" data-v="${v.id}"><span class="vi"><img src="${A.logo ? 'logo-' + v.id + '.png' : ''}" alt=""></span><span class="vt"><b>${esc(v.name)}</b><small>${esc(v.desc)}</small></span><span class="vc">${ic('check')}</span></button>`).join('');
     const paintVer = () => {
       const v = A.VERS[A.getVer()];
-      $('.vic', vbtn).innerHTML = ic(v.icon);
+      $('.vic', vbtn).innerHTML = '<img src="logo-' + v.id + '.png" alt="">';
+      $$('#hero img, .m.a .av, .brand img').forEach(i => i.setAttribute('src', 'logo-' + v.id + '.png'));
       $('.vn', vbtn).innerHTML = 'Bart 1.4 <b>' + esc(v.short) + '</b>';
       R.dataset.ver = v.id;
       $$('[data-v]', vmenu).forEach(b => { const on = b.dataset.v === v.id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
@@ -157,6 +161,17 @@ export default function init(A) {
   const WEB_RE = /сегодня|сейчас|новост|курс\s+(?:доллар|евро|валют|биткоин|рубл)|погод|последн\w+\s+верси|актуальн|что нового|в\s+202[4-9]|202[5-9]\s+год|найди в интернет|загугли|поищи|в сети|цена на|сколько стоит|рядом|поблизости|ближайш|near me|как добраться|маршрут|адрес|режим работы|расписани|результат матч|кто выиграл|https?:\/\/\S+/i;
   const LOCAL_RE = /рядом|поблизости|ближайш|near me|как добраться|маршрут|адрес|режим работы|где купить|где поесть|погод/i;
   hooks.needsWeb = t => WEB_RE.test(t || '');
+  /* общая память ответов (js/brain.js) и голосовой режим (js/voice.js) */
+  const brain = createBrain({ fs: A.fs, uid: A.uid, needsWeb: t => hooks.needsWeb(t) });
+  hooks.brain = brain;
+  let voice = null; try { voice = createVoice(A, hooks); } catch (e) { console.warn('voice.js', e); }
+  const msgsEl = $('#msgs');
+  if (msgsEl) msgsEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-brain-bad]'); if (!b) return;
+    const mi = +b.dataset.brainBad, m = S.chat && S.chat.msgs[mi], q = S.chat && S.chat.msgs[mi - 1];
+    if (!m || !m.brain || !q) return;
+    brain.report(m.brain); $('#inp').value = 'Этот ответ неточный, ответь заново и подробнее: ' + (q.t || ''); A.send(); note('Спрашиваю модели…');
+  });
   let webWarned = false;
   async function wjson(path, sig, ms = 12000) {
     for (const px of A.PROXIES) {
@@ -379,6 +394,17 @@ export default function init(A) {
         <p class="sub2">Встроено: интернет-поиск и чтение страниц, геолокация, GitHub, 3D (three.js). Свой плагин — это адрес (URL), на который агент отправляет POST с JSON <code>{query, text, location}</code> и ждёт текст или JSON в ответ (нужен CORS).</p>
         ${pl.map(p => `<div class="plug">${sw('plugin', p.on, esc(p.name), esc(p.desc || p.url), `data-id="${p.id}"`)}<button type="button" class="icb" data-act="plugin-del" data-id="${p.id}" title="Удалить">${ic('delete')}</button></div>`).join('')}
         <div class="pladd"><input id="pl-name" placeholder="Название (латиницей), напр. weather"><input id="pl-url" placeholder="https://…/api"><input id="pl-desc" placeholder="Когда его вызывать: напр. «курсы валют»"><button type="button" class="btn alt sm" data-act="plugin-add">Добавить плагин</button></div></section>
+      <section class="sec"><h4>${ic('brain')} Мозг Bart</h4>
+        <p class="sub2">Общая память ответов: Bart запоминает удачные ответы на общие вопросы и со временем отвечает из памяти — без запросов к чужим моделям и без VPN. Личные вопросы, вложения и чаты проектов в общую базу не попадают. В памяти на устройстве: <b>${brain.size()}</b> · отвечено из памяти: <b>${brain.stat().served}</b> · подтверждено: <b>${brain.stat().confirmed}</b></p>
+        ${seg('brainm', brain.mode(), [['auto', 'Авто'], ['first', 'Приоритет памяти'], ['off', 'Выкл']])}
+        ${sw('brainshare', brain.share(), 'Делиться ответами в общей памяти', 'Анонимно, только общие вопросы (без «я», «мой», цифр-идентификаторов, ссылок). Без этого Bart учится только на этом устройстве.')}
+        <button type="button" class="btn alt sm" data-act="brain-clear">Очистить память на устройстве</button></section>
+      <section class="sec"><h4>${ic('globe')} Связь</h4>
+        <p class="sub2">Если модели не отвечают без VPN, проверьте, какие адреса доступны из вашей сети.</p>
+        <button type="button" class="btn alt sm" data-act="net-test">Проверить связь</button>
+        <pre class="diag" id="net-out" hidden></pre>
+        <label class="fld">Свои прокси-адреса (через запятую, https://…)<input id="px-extra" placeholder="https://bart.ваш-домен.ru" value="${esc(lsGet('bart_proxies') || '')}"></label>
+        <button type="button" class="btn alt sm" data-act="px-save">Сохранить и перезагрузить</button></section>
       <section class="sec"><h4>${ic('star')} Kie.ai</h4>
         <p class="sub2">Видеостудия, умные ответы и картинки. Ключ: ${kieKeyState()}.</p>
         <input id="kie-key" type="password" placeholder="Свой ключ Kie.ai (необязательно)" autocomplete="off"><button type="button" class="btn alt sm" data-act="kie-key">Сохранить ключ</button>
@@ -398,6 +424,26 @@ export default function init(A) {
     render();
   };
   ACT['geo-refresh'] = async () => { try { await geoRefresh(true); note('Местоположение обновлено'); } catch (e) { note(e.message); } render(); };
+  ACT['brainm'] = b => { brain.setMode(b.dataset.v); render(); };
+  ACT['in:brainshare'] = i => { brain.setShare(i.checked); };
+  ACT['brain-clear'] = () => { if (confirm('Очистить память Bart на этом устройстве? Общая база не изменится.')) { brain.clear(); render(); note('Память на устройстве очищена'); } };
+  ACT['px-save'] = () => { const v = ($('#px-extra').value || '').split(',').map(s => s.trim()).filter(Boolean); if (v.some(x => !/^https:\/\//.test(x))) { note('Адреса должны начинаться с https://'); return; } lsSet('bart_proxies', v.join(',')); note('Сохранено, перезагружаю…'); setTimeout(() => location.reload(), 700); };
+  ACT['net-test'] = async b => {
+    const out = $('#net-out'); out.hidden = false; out.textContent = 'Проверяю…'; b.disabled = true;
+    const probe = async (name, url, init = {}) => {
+      const t0 = performance.now(), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 7000);
+      try { const r = await fetch(url, { ...init, signal: ac.signal }); clearTimeout(tm); return '[ок] ' + name + ' — отвечает (HTTP ' + r.status + ', ' + Math.round(performance.now() - t0) + ' мс)'; }
+      catch (e) { clearTimeout(tm); return '[нет] ' + name + ' — ' + (e.name === 'AbortError' ? 'нет ответа за 7 с' : 'недоступен'); }
+    };
+    const rows = [];
+    const px = A.PROXIES.map(p => probe('Прокси ' + p.replace(/^https:\/\//, ''), p + '/groq/openai/v1/models'));
+    const res = await Promise.all([...px, probe('Groq напрямую', 'https://api.groq.com/openai/v1/models'), probe('Kie.ai напрямую', 'https://api.kie.ai/api/v1/chat/credit'), probe('Firebase (синхронизация и память)', 'https://firestore.googleapis.com/')]);
+    rows.push(...res);
+    const okProxy = res.slice(0, A.PROXIES.length).some(x => x.startsWith('[ок]'));
+    if (!okProxy) rows.push('', 'Ни один прокси не отвечает. Частая причина — адрес *.workers.dev блокируется оператором. Решение: подключите к воркеру свой домен (Cloudflare → Workers → ваш воркер → Settings → Domains & Routes → Add → Custom Domain) и впишите его в «Свои прокси-адреса».');
+    else rows.push('', 'Прокси доступен. Если модели всё равно молчат — проверьте ключи в config.js и логи воркера.');
+    out.textContent = rows.join('\n'); b.disabled = false;
+  };
   ACT['anim'] = b => { setAnim(b.dataset.v); render(); };
   ACT['lite'] = b => { setLite(b.dataset.v); render(); };
   ACT['plugin-add'] = () => {
@@ -631,7 +677,7 @@ export default function init(A) {
       let body = '';
       if (SF.tab === 'video') body = `<label class="fld">Модель<select data-ty="sf" data-k="model">${opts(f.model, [['kling-3.0/video', 'Kling 3.0 — видео со звуком, 3–15 с'], ['custom', 'Другая модель Kie.ai…']])}</select></label>
         <label class="fld">Описание видео<textarea data-ty="sf" data-k="prompt" rows="4" placeholder="Что происходит, камера, свет, стиль. Например: «Рассвет над горным озером, медленный пролёт камеры, туман, кинематографично»">${esc(f.prompt)}</textarea></label>
-        <button type="button" class="btn alt sm" data-act="st-enh" data-tab="video">✨ Улучшить описание</button>
+        <button type="button" class="btn alt sm" data-act="st-enh" data-tab="video">Улучшить описание</button>
         ${f.model !== 'custom' ? `<div class="fld"><span>Формат</span>${segF('ratio', f.ratio, [['16:9', '16:9'], ['9:16', '9:16'], ['1:1', '1:1']])}</div>
         <div class="fld"><span>Длительность, сек</span>${segF('dur', f.dur, [['3', '3'], ['5', '5'], ['8', '8'], ['10', '10'], ['15', '15']])}</div>
         <div class="fld"><span>Качество</span>${segF('q', f.q, [['std', 'Стандарт 720p'], ['pro', 'Про'], ['4K', '4K']])}</div>
@@ -644,7 +690,7 @@ export default function init(A) {
         <button type="button" class="btn big" data-act="st-go" data-tab="video">Создать видео</button>`;
       else if (SF.tab === 'image') body = `<label class="fld">Модель<select data-ty="sf" data-k="model" data-t="i">${opts(g.model, [['grok-imagine/text-to-image', 'Grok Imagine'], ['custom', 'Другая модель Kie.ai…']])}</select></label>
         <label class="fld">Описание картинки<textarea data-ty="sf" data-k="prompt" data-t="i" rows="4" placeholder="Что на картинке, стиль, свет, композиция">${esc(g.prompt)}</textarea></label>
-        <button type="button" class="btn alt sm" data-act="st-enh" data-tab="image">✨ Улучшить описание</button>
+        <button type="button" class="btn alt sm" data-act="st-enh" data-tab="image">Улучшить описание</button>
         ${g.model !== 'custom' ? `<div class="fld"><span>Формат</span>${segF('ratio', g.ratio, [['1:1', '1:1'], ['3:2', '3:2'], ['2:3', '2:3'], ['16:9', '16:9'], ['9:16', '9:16']]).replace(/data-act="sf"/g, 'data-act="sf" data-t="i"')}</div>` : ''}
         ${customBox(g).replace(/data-ty="sf"/g, 'data-ty="sf" data-t="i"')}
         <button type="button" class="btn big" data-act="st-go" data-tab="image">Создать картинку</button>`;

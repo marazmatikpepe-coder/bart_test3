@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore { match /databases/{d}/documents {
+
+  // личные данные: чаты, проекты, настройки
+  match /users/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }
+
+  // ссылки «Поделиться»
+  match /shared/{id} {
+    allow read: if true;
+    allow create: if request.auth != null;
+    allow update, delete: if false;
+  }
+
+  // Bart Brain — общая память ответов (js/brain.js): читать может любой, писать — вошедший пользователь
+  match /brain/{id} {
+    function validNew(x) {
+      return x.keys().hasOnly(['id','q','a','kw','kind','ok','bad','n','t','v'])
+        && x.id == id && x.q is string && x.q.size() >= 8 && x.q.size() <= 300
+        && x.a is string && x.a.size() >= 40 && x.a.size() <= 8000
+        && x.kw is list && x.kw.size() >= 2 && x.kw.size() <= 12
+        && x.ok == 0 && x.bad == 0 && x.n == 1;
+    }
+    allow read: if true;
+    allow create: if request.auth != null && validNew(request.resource.data);
+    allow update: if request.auth != null && (
+      // подтверждение: ok +1
+      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok','n','t'])
+        && request.resource.data.ok == resource.data.ok + 1 && request.resource.data.n == resource.data.n + 1)
+      // жалоба: bad +1
+      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bad','n','t'])
+        && request.resource.data.bad == resource.data.bad + 1 && request.resource.data.n == resource.data.n + 1)
+      // замена спорного ответа, когда жалоб больше подтверждений минимум на 2
+      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a','ok','bad','t'])
+        && resource.data.bad >= resource.data.ok + 2 && request.resource.data.ok == 1 && request.resource.data.bad == 0
+        && request.resource.data.a is string && request.resource.data.a.size() >= 40 && request.resource.data.a.size() <= 8000)
+    );
+    allow delete: if false;
+  }
+}}
