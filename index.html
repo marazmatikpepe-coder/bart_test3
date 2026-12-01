@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#faf9f5">
 <script>try{var t=localStorage.bart_theme;if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>(function(){try{var d=document.documentElement,L=localStorage,m=function(q){return matchMedia(q).matches};
-d.dataset.anim=L.bart_anim||(m('(prefers-reduced-motion:reduce)')?'soft':'full');
+d.dataset.ver=({fast:1,deep:1,venera:1,lotos:1})[L.bart_ver]?L.bart_ver:'deep';d.dataset.anim=L.bart_anim||(m('(prefers-reduced-motion:reduce)')?'soft':'full');
 var weak=m('(pointer:coarse)')||innerWidth<=820||(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4),lm=L.bart_lite||'auto';
 d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
 <title>Bart — ИИ-ассистент</title>
@@ -74,7 +74,7 @@ d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
   <aside id="side">
     <div class="brand"><img src="logo.svg" alt="">Bart</div>
     <div class="newrow"><button class="btn" id="new"><span data-ic="plus"></span> Новый чат</button><button class="icb" id="newg" title="Призрачный чат (не сохраняется)" data-ic="ghost"></button></div>
-    <div class="tools"><button type="button" data-sheet="projects"><span data-ic="folder"></span><i>Проекты</i></button><button type="button" data-sheet="library"><span data-ic="files"></span><i>Файлы</i></button><button type="button" data-sheet="studio"><span data-ic="video"></span><i>Студия</i></button><button type="button" data-sheet="settings"><span data-ic="gear"></span><i>Ещё</i></button></div>
+    <div class="tools"><button type="button" data-sheet="projects"><span data-ic="folder"></span><i>Проекты</i></button><button type="button" data-sheet="library"><span data-ic="files"></span><i>Файлы</i></button><button type="button" data-sheet="imagination"><span data-ic="photo"></span><i>Imagination</i></button><button type="button" data-sheet="settings"><span data-ic="gear"></span><i>Настройки</i></button></div>
     <div class="srch"><span data-ic="search"></span><input id="q" placeholder="Поиск по чатам"></div>
     <div id="pfilter" class="pfilter" hidden></div>
     <div id="list"></div>
@@ -94,12 +94,16 @@ d.dataset.lite=(lm=='on'||(lm=='auto'&&weak))?'1':'0'}catch(e){}})()</script>
     <footer>
       <div id="chips"></div>
       <div class="box">
-        <button class="icb" id="clip" data-ic="attachFile" title="Файл"></button>
-        <button class="icb" id="cam" data-ic="camera" title="Фото"></button>
-        <button class="icb" id="mic" data-ic="mic" title="Голосовой ввод"></button>
-        <button class="icb tgl" id="think" type="button" data-ic="bulb" title="Режим размышления: Bart сначала продумывает ответ" aria-pressed="false"></button>
-        <button class="icb tgl" id="web" type="button" data-ic="globe" title="Интернет: искать в сети для ответа" aria-pressed="false"></button>
+        <button class="icb" id="plus" type="button" data-ic="plus" title="Добавить" aria-expanded="false" aria-haspopup="true"></button>
+        <div id="pmenu" class="pmenu" hidden>
+          <button class="pmi" id="clip" type="button" data-ic="attachFile" data-label="Прикрепить файл"></button>
+          <button class="pmi" id="cam" type="button" data-ic="camera" data-label="Сделать фото"></button>
+          <button class="pmi tgl" id="think" type="button" data-ic="bulb" data-label="Размышление" aria-pressed="false"></button>
+          <button class="pmi tgl" id="web" type="button" data-ic="globe" data-label="Интернет" aria-pressed="false"></button>
+        </div>
+        <div id="tchips"></div>
         <textarea id="inp" rows="1" placeholder="Напишите Bart…"></textarea>
+        <button class="icb" id="mic" data-ic="mic" title="Диктовать"></button>
         <button class="icb vcall" id="call-btn" type="button" data-ic="wave" title="Голосовой режим (звонок)"></button>
         <button class="send" id="go" data-ic="send"></button>
       </div>

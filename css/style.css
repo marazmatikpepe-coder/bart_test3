@@ -99,10 +99,10 @@ main.empty .sug{order:4;margin:18px auto 0;padding:0 16px;max-width:760px}
 footer{padding:0 16px;padding-bottom:max(16px,env(safe-area-inset-bottom));max-width:776px;width:100%;margin:0 auto}
 #chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 #chips .chip{margin:0}#chips .bad{outline:1.5px solid #c8344f}#chips b{cursor:pointer;color:var(--m);font-weight:400}
-.box{display:grid;grid-template-columns:auto auto auto auto auto 1fr auto auto;grid-template-areas:"ta ta ta ta ta ta ta ta" "c1 c2 c3 c4 c5 . vc go";align-items:center;gap:0;background:var(--pn);border:1px solid var(--b);border-radius:26px;padding:10px 10px 8px 12px;box-shadow:var(--sh);transition:border-color .15s,box-shadow .15s}
+.box{display:grid;grid-template-columns:auto auto 1fr auto auto auto;grid-template-areas:"ta ta ta ta ta ta" "plus tch . mic vc go";align-items:center;gap:0;background:var(--pn);border:1px solid var(--b);border-radius:26px;padding:10px 10px 8px 12px;box-shadow:var(--sh);transition:border-color .15s,box-shadow .15s}
 .box:focus-within{border-color:var(--a);border-color:color-mix(in srgb,var(--a) 55%,var(--b));box-shadow:0 0 0 3px rgba(var(--a-rgb),0.16),var(--sh);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 16%,transparent),var(--sh)}
 .box textarea{grid-area:ta;border:0;background:none;resize:none;max-height:200px;min-height:28px;padding:4px 6px 10px;border-radius:0;box-shadow:none;font-size:16px;line-height:1.5}
-#clip{grid-area:c1}#cam{grid-area:c2}#mic{grid-area:c3}#think{grid-area:c4}#web{grid-area:c5}#call-btn{grid-area:vc}#go{grid-area:go}
+#plus{grid-area:plus}#tchips{grid-area:tch}#mic{grid-area:mic}#call-btn{grid-area:vc}#go{grid-area:go}
 .box .icb{padding:7px}
 .send{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:var(--a);cursor:pointer;display:grid;place-items:center;transition:background .15s,transform .1s}.send:hover{background:var(--ah)}.send:active{transform:scale(.94)}
 .send .ic{color:var(--on);width:18px;height:18px}.send .ic img{filter:var(--icf);opacity:1}.send .ic svg{color:var(--on)}

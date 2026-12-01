@@ -27,3 +27,6 @@ export const GAMELIB='safety';
 
 // Дополнительные провайдеры подключаются сами, как только есть ключ — секретом воркера (DEEPSEEK_KEY, MISTRAL_KEY, ZAI_KEY, QWEN_KEY, CEREBRAS_KEY, NVIDIA_KEY, GEMINI_KEY, KIMI_KEY)
 // или в CFG выше (в base64): deepseek, mistral, zai, qwen, cerebras, nvidia, gemini, kimi.
+
+// SHA-256 кода разработчика (режим разработчика в «Ещё → Для разработчиков»). Сам код здесь не хранится. Новый код: любая строка → SHA-256 (hex) → сюда.
+export const DEV_HASH='053d90250ecee9c8c2f42bf41e162c3861f5f88c75249f8242919324a0f55dea';
