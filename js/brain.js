@@ -60,7 +60,7 @@ export default function createBrain(A) {
     const fs = fsx(); if (!fs || !fs.getDocs) return [];
     const kw = [...T].sort((a, b) => b.length - a.length).slice(0, 10);
     try {
-      const snap = await timeout(fs.getDocs(fs.query(fs.collection(fs.db, 'brain'), fs.where('kw', 'array-contains-any', kw), fs.limit(25))), 3500);
+      const snap = await timeout(fs.getDocs(fs.query(fs.collection(fs.db, 'brain'), fs.where('kw', 'array-contains-any', kw), fs.limit(25))), 1800);
       const out = []; snap.forEach(d => out.push({ ...d.data(), id: d.id, cloud: 1 })); return out;
     } catch (e) { return []; }
   }
@@ -103,7 +103,7 @@ export default function createBrain(A) {
       const ms = c.msgs || [];
       if (ms.length !== 2 || c.pid) return;
       const um = ms[0], q = um.t || '';
-      if (am.ab || (um.a && um.a.length) || am.srcs || am.img || am.gen || am.warn || am.hold) return;
+      if (am.vc || am.ab || (um.a && um.a.length) || am.srcs || am.img || am.gen || am.warn || am.hold) return;
       const a = String(am.t || '').trim();
       if (a.length < 40 || a.length > 8000 || looksLikeError(a) || /\[ИНТЕРНЕТ|Видеостуд/i.test(a)) return;
       if (!generic(q) || volatile(q)) return;

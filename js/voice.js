@@ -144,7 +144,7 @@ export default function createVoice(A, hooks) {
       for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else int += r[0].transcript; }
       if (fin) st.buf += fin + ' ';
       st.interim = int; caption((st.buf + int).trim()); orb && orb.kick(0.3 + Math.min(0.5, (int.length % 14) / 28));
-      clearTimeout(st.silenceT); st.silenceT = setTimeout(commit, int ? 1500 : 950);
+      clearTimeout(st.silenceT); st.silenceT = setTimeout(commit, fin ? 160 : 750);   /* окончание фразы: итоговый результат — почти сразу, промежуточный — после короткой паузы */
     };
     rec.onerror = e => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') fatal('Нет доступа к микрофону. Разрешите его для сайта в настройках браузера.');
@@ -171,6 +171,7 @@ export default function createVoice(A, hooks) {
     $('#inp').value = text;
     if (st.cam) { const f = grabFrame(); if (f) { S.files = S.files.filter(x => x.n !== 'камера.jpg'); S.files.push({ k: 'img', n: 'камера.jpg', s: 0, ok: true, data: f }); A.chips(); } }
     st.spoken = 0; st.queue = []; st.genDone = false; st.codeSaid = false;
+    S.voiceTurn = true;   /* быстрый путь: короткие разговорные ответы, самые быстрые модели, без планирования и поиска */
     A.send();
     const ms = S.chat && S.chat.msgs; st.curAm = ms && ms.length ? ms[ms.length - 1] : null;
     if (!st.curAm || st.curAm.r !== 'assistant') { st.genDone = true; startRec(); }
@@ -192,6 +193,7 @@ export default function createVoice(A, hooks) {
     if (t.length < st.spoken) st.spoken = Math.min(st.spoken, t.length);
     let end = -1;
     if (final) end = t.length;
+    else if (st.spoken === 0 && !/[.!?…]\s/.test(t) && t.length >= 34) { const m = /^.{22,}?[,;:—–]\s/.exec(t); end = m ? m[0].length : (t.length >= 70 ? t.lastIndexOf(' ', 60) : -1); }   /* первое слово звучит, не дожидаясь конца предложения */
     else { const re = /[.!?…]+["»)]?(?=\s)|[:;]\s(?=\S)/g; let m; while ((m = re.exec(t.slice(st.spoken)))) end = st.spoken + m.index + m[0].length; if (end < 0 && t.length - st.spoken > 230) { const cut = t.lastIndexOf(' ', st.spoken + 200); if (cut > st.spoken) end = cut; } }
     if (end <= st.spoken) return;
     const piece = t.slice(st.spoken, end).trim(); st.spoken = end;
@@ -226,7 +228,7 @@ export default function createVoice(A, hooks) {
     if (u) { try { synth.speak(u); } catch { st.speaking = false; } return; }
     if (st.genDone) afterSpeech();
   }
-  function afterSpeech() { st.speaking = false; if (!st.on) return; caption(''); if (st.muted) setState('muted'); else { setState('listen'); setTimeout(startRec, 250); } }
+  function afterSpeech() { st.speaking = false; if (!st.on) return; caption(''); if (st.muted) setState('muted'); else { setState('listen'); setTimeout(startRec, 120); } }
   function cancelSpeech() { st.queue = []; st.speaking = false; try { synth && synth.cancel(); } catch {} }
 
   /* ---------- уровень звука, камера ---------- */
@@ -277,6 +279,7 @@ export default function createVoice(A, hooks) {
   function start() {
     if (!synth || !SR) { note('Голосовой режим работает в Chrome, Edge и Safari: здесь нет распознавания или синтеза речи'); return; }
     build(); if (st.on) return;
+    S.callOn = true; if (A.warm) A.warm();
     Object.assign(st, { on: true, mini: false, muted: false, fatal: '', buf: '', interim: '', queue: [], speaking: false, genDone: true });
     ui.hidden = false; ui.classList.remove('mini'); document.body.classList.add('call-on'); document.body.classList.remove('call-mini');
     requestAnimationFrame(() => { ui.classList.add('show'); orb.start(); });
@@ -286,7 +289,7 @@ export default function createVoice(A, hooks) {
   }
   function end() {
     if (!st.on) return;
-    st.on = false; stopRec(); cancelSpeech(); stopMeter(); cancelAnimationFrame(meterT);
+    st.on = false; S.callOn = false; S.voiceTurn = false; stopRec(); cancelSpeech(); stopMeter(); cancelAnimationFrame(meterT);
     try { st.camStream && st.camStream.getTracks().forEach(t => t.stop()); } catch {} st.camStream = null; st.cam = false;
     ui.classList.remove('show', 'cam', 'mini'); $('#c-cam').classList.remove('on'); caption('');
     document.body.classList.remove('call-on', 'call-mini');
